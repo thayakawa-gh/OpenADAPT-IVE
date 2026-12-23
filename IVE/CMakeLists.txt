@@ -68,6 +68,26 @@ target_link_libraries(IVECore
     PUBLIC Renderer Qt6::Core Qt6::Gui OpenADAPT::Parser_DTree RapidJSON IVEQtVisualizers
     PRIVATE OpenADAPT::Parser_ConstJRR OpenADAPT::Parser_ConstJRRR ryml::ryml)
 
+# macOS 26より前のlibc++には浮動小数点版のstd::from_charsがない。
+# 該当するOpenADAPTのときだけビルド先に互換ヘッダを生成し、整数の変換と元のインストールは変更しない。
+if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 26)
+    get_target_property(openadapt_include OpenADAPT::OpenADAPT INTERFACE_INCLUDE_DIRECTORIES)
+    set(json_header "${openadapt_include}/OpenADAPT/FileIO/Json.h")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${json_header}")
+    file(READ "${json_header}" json_source)
+    set(conversion "std::from_chars(s.data(), s.data() + s.size(), out)")
+    string(FIND "${json_source}" "${conversion}" position)
+    if(NOT position EQUAL -1)
+        # VTK同梱版の名前空間マクロは、このヘッダの外へ持ち出さない。
+        string(REPLACE "${conversion}" "fast_float::from_chars(s.data(), s.data() + s.size(), out)" json_source "${json_source}")
+        set(compat "${CMAKE_CURRENT_BINARY_DIR}/macos-compat")
+        file(CONFIGURE OUTPUT "${compat}/OpenADAPT/FileIO/Json.h"
+            CONTENT "#include <vtkfast_float.h>\n${json_source}\n#undef fast_float\n" @ONLY)
+        target_include_directories(IVECore BEFORE PUBLIC "${compat}")
+        target_link_libraries(IVECore PUBLIC VTK::fast_float)
+    endif()
+endif()
+
 # 4入力以上のJoinは、インストール済みのパーサが連続して揃う範囲で有効にする。
 set(workflow_ranks 3)
 set(join_parser ConstJRRR)

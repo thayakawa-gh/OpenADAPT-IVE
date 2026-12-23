@@ -97,7 +97,20 @@ jobs:
         with:
           path: ${{ runner.temp }}/deps
           key: ${{ steps.libraries.outputs.cache-primary-key }}
-      - name: Build OpenADAPT and ADAPT-IVE
+      # パーサーはOpenADAPTのリビジョン・登録内容に応じて再構築する。本体だけの変更時は再利用できる。
+      - id: parser
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/openadapt-install
+          key: ive-parser-${{ runner.arch }}-${{ steps.tools.outputs.compiler }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ needs.resolve.outputs.revision }}-${{ hashFiles('IVE/PrebuiltParserConfig.cmake', '.github/macos/parser.sh') }}
+      - if: steps.parser.outputs.cache-hit != 'true'
+        run: bash .github/macos/parser.sh
+      - if: steps.parser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/openadapt-install
+          key: ${{ steps.parser.outputs.cache-primary-key }}
+      - name: Build and test ADAPT-IVE
         run: bash .github/macos/build.sh
       - name: Assemble app with ad hoc signatures
         run: bash .github/macos/package.sh
