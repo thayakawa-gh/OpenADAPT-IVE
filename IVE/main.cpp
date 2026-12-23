@@ -209,6 +209,14 @@ int main(int argc, char** argv)
 	QCoreApplication::setOrganizationName("ADAPT-IVE");
 	QCoreApplication::setApplicationName("ADAPT-IVE");
 	QCoreApplication::setApplicationVersion(adapt::ive::app_info::Version);
+	// 通常起動ではコンソールがなくても失敗の理由を伝える。自動試験ではダイアログの応答を待たない。
+	const auto report_error = [&](const char* message)
+	{
+		std::cerr << message << '\n';
+		if (!smoke_mode)
+			QMessageBox::critical(nullptr, adapt::ive::app_info::Name, QString::fromUtf8(message));
+		return 1;
+	};
 	try
 	{
 		const bool smoke = app.arguments().contains("--smoke-test");
@@ -396,12 +404,10 @@ int main(int argc, char** argv)
 	}
 	catch (const adapt::Exception& e)
 	{
-		std::cerr << e.what() << '\n';
-		return 1;
+		return report_error(e.what());
 	}
 	catch (const std::exception& e)
 	{
-		std::cerr << e.what() << '\n';
-		return 1;
+		return report_error(e.what());
 	}
 }

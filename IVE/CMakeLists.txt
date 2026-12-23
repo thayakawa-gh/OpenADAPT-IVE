@@ -107,6 +107,9 @@ set_target_properties(IVE PROPERTIES OUTPUT_NAME "${IVE_APP_NAME}")
 target_link_libraries(IVE PRIVATE IVEApplication)
 vtk_module_autoinit(TARGETS IVEApplication IVE MODULES VTK::GUISupportQt)
 if(WIN32)
+    # 本体だけをGUIアプリとしてリンクする。MCPからの問い合わせには引き続き標準入出力のパイプを使う。
+    set_target_properties(IVE PROPERTIES WIN32_EXECUTABLE ON)
+
     # 実行ファイルのアイコンはQtの初期化前にもWindowsから参照できるようにする。
     target_sources(IVE PRIVATE Resources/Windows.rc)
     set_source_files_properties(Resources/Windows.rc PROPERTIES

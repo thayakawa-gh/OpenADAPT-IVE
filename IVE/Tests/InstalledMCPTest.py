@@ -199,6 +199,16 @@ Actions:
 
 
 async def check_drawing(client: Client, ive: Path, directory: Path, reader: Path, resources: Path, yaml: str, plot: str, maps: str, annotations: str, calculation: str):
+	if sys.platform == "win32":
+		# 試験側がコンソールを隠していても、通常起動で開く設定に戻っていないことを確認する。
+		# PE署名とCOFFヘッダーの直後にあるオプションヘッダーのSubsystemを読む。
+		with ive.open("rb") as executable:
+			executable.seek(0x3c)
+			pe_offset, = struct.unpack("<I", executable.read(4))
+			executable.seek(pe_offset + 4 + 20 + 68)
+			subsystem, = struct.unpack("<H", executable.read(2))
+			assert subsystem == 2, "ADAPT-IVE.exe requires IMAGE_SUBSYSTEM_WINDOWS_GUI"
+
 	root = directory / "ADAPT-IVE"
 	# 実際にGUIを起動する前に、通常設定の保存先と不正な指定に対する動作を確認する。
 	result = query_ive(ive, directory, "--check-settings")
