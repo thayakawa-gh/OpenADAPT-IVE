@@ -551,9 +551,10 @@ void MainWindow::SetupToolsAndHelp()
 			const auto documentation = link.isEmpty() ? QString{} : "<p>Wiki: <a href=\"" + link + "\">" + link + "</a></p>";
 			auto details = new QLabel("<b>" + title + "</b><p>Version " +
 				QString::fromUtf8(app_info::Version).toHtmlEscaped() + "<br>" +
-				QString::fromUtf8(app_info::Copyright).toHtmlEscaped() + "</p>" + documentation +
+				QString::fromUtf8(app_info::Copyright).toHtmlEscaped() + "<br>"
+				"<b>Licensed under the MIT License</b></p>" + documentation +
 				"<p><b>Credits</b><br>Built with OpenADAPT, <a href=\"https://www.qt.io/\">Qt</a> " +
-				QString::fromLatin1(qVersion()) + " (LGPLv3), <a href=\"https://vtk.org/\">VTK</a>, "
+				QString::fromLatin1(qVersion()) + ", <a href=\"https://vtk.org/\">VTK</a>, "
 				"<a href=\"https://github.com/paceholder/nodeeditor\">QtNodes</a>, "
 				"<a href=\"https://github.com/biojppm/rapidyaml\">rapidyaml</a> and ColorM.</p>");
 			details->setAlignment(Qt::AlignCenter);
@@ -561,9 +562,9 @@ void MainWindow::SetupToolsAndHelp()
 			details->setOpenExternalLinks(true);
 			layout->addWidget(details);
 
-			// アプリ自身の著作権表示と同じ画面にQtの権利者とGPL・LGPL本文への入口を置く。
+			// 本体のMIT表記と分けてQtの利用条件を示し、一覧からLGPL・GPLの両方を参照できるようにする。
 			auto licenses = new QLabel("Qt © The Qt Company Ltd. and other contributors<br>"
-				"<a href=\"licenses\">Third-party licenses</a> (GNU LGPLv3 and GPLv3)");
+				"Qt is used under the GNU LGPLv3.<p><a href=\"licenses\">Third-party licenses</a></p>");
 			licenses->setAlignment(Qt::AlignCenter);
 			licenses->setTextInteractionFlags(Qt::TextBrowserInteraction);
 			connect(licenses, &QLabel::linkActivated, &dialog, [&dialog]

@@ -200,7 +200,8 @@ bool MainWindow::RunSmokeTest()
 		const auto review = qEnvironmentVariable("IVE_UI_REVIEW_DIRECTORY");
 		if (!review.isEmpty())
 			windowIcon().pixmap(32, 32).save(QDir(review).filePath("window-icon.png"));
-		bool logo_found = false, title_found = false, licenses_found = false;
+		bool logo_found = false, title_found = false;
+		bool mit_found = false, licenses_found = false;
 		QTimer::singleShot(0, this, [&]
 			{
 				auto dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
@@ -213,13 +214,18 @@ bool MainWindow::RunSmokeTest()
 					if (label->text().contains("Toolkit<br>- Interactive Visualization") &&
 						!label->text().contains("<h2>" + name + "</h2>"))
 						title_found = true;
+					// 本体のライセンスは著作権表示と一緒に示し、Qtの利用条件と区別する。
+					if (label->text().contains(QString::fromUtf8(app_info::Copyright).toHtmlEscaped()) &&
+						label->text().contains("Licensed under the MIT License"))
+						mit_found = true;
 				}
 				if (!review.isEmpty())
 					dialog->grab().save(QDir(review).filePath("about.png"));
 
 				// Aboutのリンクからオフラインで両ライセンスの原文に切り替えられることを確認する。
 				for (auto label : dialog->findChildren<QLabel*>())
-					if (label->text().contains("The Qt Company Ltd.") && label->text().contains("Third-party licenses"))
+					if (label->text().contains("The Qt Company Ltd.") && label->text().contains("Qt is used under the GNU LGPLv3.") &&
+						label->text().contains("<a href=\"licenses\">Third-party licenses</a>"))
 						label->linkActivated("licenses");
 				auto list = dialog->findChild<QListWidget*>("licenseList");
 				auto text = dialog->findChild<QPlainTextEdit*>("licenseText");
@@ -235,7 +241,7 @@ bool MainWindow::RunSmokeTest()
 					};
 					if (!review.isEmpty())
 						list->window()->grab().save(QDir(review).filePath("licenses.png"));
-					licenses_found = contains("Qt", "https://download.qt.io/") &&
+					licenses_found = contains("ADAPT-IVE", "MIT License") && contains("Qt", "https://download.qt.io/") &&
 						contains("LGPL-3.0-only", "GNU LESSER GENERAL PUBLIC LICENSE") &&
 						contains("GPL-3.0-only", "GNU GENERAL PUBLIC LICENSE") &&
 						contains("VTK", "Ken Martin") && contains("OpenADAPT", "MIT License");
@@ -249,6 +255,7 @@ bool MainWindow::RunSmokeTest()
 				action->trigger();
 				break;
 			}
+		require(mit_found, "About identifies the application license as MIT");
 		require(licenses_found, "About links to the bundled third-party licenses");
 		require(logo_found && title_found, "About contains the logo and two-line title");
 		auto toolbar = findChild<QToolBar*>("mainToolbar");
