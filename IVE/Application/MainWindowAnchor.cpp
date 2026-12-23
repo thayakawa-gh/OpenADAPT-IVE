@@ -7,8 +7,6 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
-#include <QJsonArray>
-#include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -118,8 +116,13 @@ void MainWindow::PutAnchor()
 		return;
 	try
 	{
-		const QJsonObject row{ { "x", position[0]->value() }, { "y", position[1]->value() }, { "z", position[2]->value() } };
-		auto source = DataSource::FromJson(QJsonDocument(QJsonArray{ row }).toJson(), name->text());
+		// 整数位置でも小数位置でも同じ型の1行を作り、描画式から直接参照する。
+		auto source = std::make_shared<DataSource>();
+		source->name = name->text();
+		source->tree.SetTopLayer({});
+		source->tree.AddLayer({ { "rows_x", FieldType::F64 }, { "rows_y", FieldType::F64 }, { "rows_z", FieldType::F64 } });
+		source->tree.VerifyStructure();
+		source->tree.Push(position[0]->value(), position[1]->value(), position[2]->value());
 		auto spec = RenderSpec{};
 		// この画面自身が生成したアンカーの座標。入力ファイルのフィールドは推測しない。
 		spec.position = { "rows_x", "rows_y", "rows_z" };

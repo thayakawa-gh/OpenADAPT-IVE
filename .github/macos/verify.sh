@@ -11,10 +11,20 @@ contents="$app/Contents"
 bin="$contents/MacOS"
 sample="$contents/Resources/SDK/Reader/examples/reader-plugin"
 arch=$(uname -m)
+
+# ZIP内のライセンスもWindowsのインストール試験と同じ基準で確認する。
+cmake "-Ddirectory=$contents/Resources/licenses" "-Dqt_version=$QT_VERSION" -Dwith_mcp=ON \
+    -P IVE/Tests/CheckLicenses.cmake
+
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 unset DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH PYTHONHOME PYTHONPATH
 
 codesign --verify --deep --strict --verbose=2 "$app"
+
+# Finderが参照するアイコンを、署名済みの配布物から実際に展開して確認する。
+icon=$(plutil -extract CFBundleIconFile raw "$contents/Info.plist")
+iconutil -c iconset "$contents/Resources/$icon" -o "$RUNNER_TEMP/ive.iconset"
+test -s "$RUNNER_TEMP/ive.iconset/icon_512x512@2x.png"
 
 # GUIを開くだけでは使用されないプラグインも含め、ビルド環境の絶対パスを検出する。
 while IFS= read -r -d '' file
@@ -73,3 +83,10 @@ echo "$package.zip verified on $(sw_vers -productVersion)" >> "$GITHUB_STEP_SUMM
 
 # 展開前にダウンロードしたZIPを照合できるよう、検証済みのファイルのハッシュを記録する。
 (cd "$RUNNER_TEMP" && shasum -a 256 "$package.zip") >> "$GITHUB_STEP_SUMMARY"
+
+# 成果物のダウンロード時にも、同梱したQtと同じ版のソース取得先を案内する。
+{
+    echo
+    echo "Qt $QT_VERSION (LGPLv3) corresponding source"
+    grep '^https://download.qt.io/.*/submodules/' "$contents/Resources/licenses/Qt.txt" | sed 's/^/- /'
+} >> "$GITHUB_STEP_SUMMARY"

@@ -54,54 +54,7 @@ QJsonObject ReadDataRow(const DataSource& source, const Position& path, const QS
 		indices.append(qint64(index));
 		branch = branch.GetBranch(index);
 	}
-	QJsonObject values;
-	for (const auto& field : tree.GetPlaceholdersIn(LayerType(path.size()) - 1))
-	{
-		// 来歴の内部フィールドはRaw Value Viewと同様に公開しない。
-		const auto key = tree.GetFieldName(field);
-		if (source.IsInternalField(key))
-			continue;
-		const auto name = QString::fromStdString(std::string(key));
-		if (!fields.isEmpty() && !fields.contains(name))
-			continue;
-		const auto value = branch[field];
-		// I64はdoubleを経由させない。JSON数値で表せない非有限値も欠損と区別する。
-		switch (field.GetType())
-		{
-		case FieldType::I08:
-			values[name] = value.i08();
-			break;
-		case FieldType::I16:
-			values[name] = value.i16();
-			break;
-		case FieldType::I32:
-			values[name] = value.i32();
-			break;
-		case FieldType::I64:
-			values[name] = qint64(value.i64());
-			break;
-		case FieldType::F32:
-		case FieldType::F64:
-		{
-			const double number = field.GetType() == FieldType::F32 ? value.f32() : value.f64();
-			if (std::isfinite(number))
-				values[name] = number;
-			else if (std::isnan(number))
-				values[name] = "NaN";
-			else
-				values[name] = number < 0 ? "-Infinity" : "Infinity";
-			break;
-		}
-		case FieldType::Str:
-			values[name] = QString::fromStdString(value.str());
-			break;
-		default:
-			throw InvalidArg("Unsupported sample field type.");
-		}
-	}
-	for (const auto& name : fields)
-		if (!values.contains(name))
-			throw InvalidArg("No field at the requested layer: " + name.toStdString());
+	const auto values = source.RowValues(branch, LayerType(path.size()) - 1, fields);
 	const auto children = path.size() < size_t(tree.GetMaxLayer() + 1) ? branch.GetSize() : 0;
 	return { { "bpos", indices }, { "values", values }, { "child_count", qint64(children) } };
 }
@@ -118,7 +71,7 @@ QJsonArray DataLayers(const DataSource& source, bool counts, bool samples)
 	for (LayerType layer = -1; layer <= tree.GetMaxLayer(); ++layer)
 	{
 		QJsonArray fields;
-		for (const auto& [name, type] : source.schema.GetLayerSpec(layer).fields)
+		for (const auto& [name, type] : source.Fields(layer))
 			fields.append(QJsonObject{ { "name", QString::fromStdString(name) },
 				{ "type", QString::fromStdString(std::string(DFieldInfo::GetTagTypeString(type))) } });
 		QJsonObject entry{ { "layer", layer }, { "fields", fields } };

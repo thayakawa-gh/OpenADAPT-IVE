@@ -493,7 +493,7 @@ int main(int argc, char** argv)
 				search.FindRows(*originals[0].source, "rows_y == 3", {}, FindMode::Previous, Bpos{ 0 }).empty(),
 			"Previous search traces the original input and stops at the first drawn row");
 		Check(!filtered->ToJson().contains("__ive_origin_") &&
-			DataSource::FromJson(filtered->ToJson(), "restored")->tree.GetPlaceholdersIn(0).size() == 1,
+			test::LoadFixture(filtered->ToJson(), "restored")->tree.GetPlaceholdersIn(0).size() == 1,
 			"Position metadata does not leak into saved data");
 		WorkflowNode copy;
 		copy.id = "copy";
@@ -520,10 +520,10 @@ int main(int argc, char** argv)
 		fields.columns = { { "scaled", "rows_x * 2" } };
 		fields.all_fields = false;
 		const auto selected_fields = ExecuteWorkflow(fields_document, QDir{}, "copy").sources["copy"];
-		Check(selected_fields->schema.GetLayerSpec(0).fields.size() == 1, "Extract defaults to explicit columns only");
+		Check(selected_fields->Fields(0).size() == 1, "Extract defaults to explicit columns only");
 		fields.all_fields = true;
 		const auto all_fields = ExecuteWorkflow(fields_document, QDir{}, "copy").sources["copy"];
-		Check(all_fields->schema.GetLayerSpec(0).fields.size() == 3, "AllFields adds input fields only when enabled");
+		Check(all_fields->Fields(0).size() == 3, "AllFields adds input fields only when enabled");
 		WorkflowNode draw;
 		draw.id = "draw";
 		draw.inputs = { "filter" };

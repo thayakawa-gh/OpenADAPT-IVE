@@ -282,14 +282,8 @@ public:
 	DTree(const IVE_Host_v1* api, void* context)
 		: Branch(api, context)
 	{
-		if (!api || api->version != 1 || api->size < offsetof(IVE_Host_v1, import_json))
+		if (!api || api->version != 1 || api->size < offsetof(IVE_Host_v1, reserved))
 			throw std::runtime_error("Unsupported IVE reader ABI");
-	}
-	void ImportJson(std::string_view bytes)
-	{
-		if (m_api->size < offsetof(IVE_Host_v1, import_json) + sizeof(m_api->import_json) || !m_api->import_json)
-			throw std::runtime_error("This host does not support JSON import");
-		Check(m_api->import_json(m_context, Bytes(bytes)));
 	}
 	void SetTopLayer(const std::vector<std::pair<std::string, FieldType>>& fields)
 	{

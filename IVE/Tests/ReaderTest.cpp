@@ -73,7 +73,8 @@ int main(int argc, char** argv)
 		auto json_path = dir.filePath("json-without-extension");
 		Write(json_path, R"({"rows":[{"x":1},{"x":2}]})");
 		auto json = DataSource::Load(json_path, {}, "IVEFixture");
-		Check(!json->native_schema && json->tree.GetSize() == 2, "JSON DLL preserves inferred schema");
+		Check(json->tree.GetSize() == 2 && json->tree.GetPlaceholder("rows_x").GetType() == FieldType::I64,
+			"Fixture DLL supplies the field type");
 		Throws([&]
 			{
 				DataSource::Load(json_path, {}, "missing");

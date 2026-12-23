@@ -20,18 +20,23 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QClipboard>
+#include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QDockWidget>
+#include <QFile>
 #include <QDoubleSpinBox>
 #include <QEvent>
 #include <QDesktopServices>
 #include <QUrl>
 #include <Renderer/Actor/Polygon.h>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -55,6 +60,59 @@
 
 namespace adapt::ive
 {
+
+namespace
+{
+void ShowLicenses(QDialog* parent)
+{
+	// 配布物に含まれる文書を直接表示する。ビルド先と単体のGUI試験では実行ファイルの隣に置く。
+	const QDir executable(QCoreApplication::applicationDirPath());
+	QDir directory(executable.filePath(app_info::LicenseDirectory));
+	if (!directory.exists("Qt.txt"))
+		directory = QDir(executable.filePath("licenses"));
+
+	auto dialog = new QDialog(parent);
+	dialog->setWindowTitle("Third-party licenses");
+	dialog->setAttribute(Qt::WA_DeleteOnClose);
+	dialog->resize(860, 520);
+	auto layout = new QVBoxLayout(dialog);
+	auto documents = new QHBoxLayout;
+	auto list = new QListWidget;
+	list->setObjectName("licenseList");
+	auto text = new QPlainTextEdit;
+	text->setReadOnly(true);
+	text->setObjectName("licenseText");
+	documents->addWidget(list, 1);
+	documents->addWidget(text, 3);
+	layout->addLayout(documents);
+
+	// Qtの利用条件と参照先を先頭にし、MCPなど構成によって異なる文書は同梱時だけ列挙する。
+	auto files = directory.entryList({ "*.txt" }, QDir::Files | QDir::NoSymLinks, QDir::Name | QDir::IgnoreCase);
+	for (const auto& file : { "GPL-3.0-only.txt", "LGPL-3.0-only.txt", "Qt.txt" })
+	{
+		files.removeAll(file);
+		files.prepend(file);
+	}
+	for (const auto& file : files)
+		list->addItem(QFileInfo(file).completeBaseName());
+	QObject::connect(list, &QListWidget::currentRowChanged, dialog, [directory, files, text](int row)
+		{
+			if (row < 0)
+				return;
+			QFile file(directory.filePath(files.at(row)));
+			// ライセンス中の山括弧やURLも原文のまま表示し、外部コンテンツは読み込まない。
+			if (file.open(QIODevice::ReadOnly | QIODevice::Text))
+				text->setPlainText(QString::fromUtf8(file.readAll()));
+			else
+				text->setPlainText(file.fileName() + "\n" + file.errorString());
+		});
+	list->setCurrentRow(0);
+	auto buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+	QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+	layout->addWidget(buttons);
+	dialog->open();
+}
+} // namespace
 
 void MainWindow::SetupUi()
 {
@@ -475,18 +533,49 @@ void MainWindow::SetupToolsAndHelp()
 	help->addSeparator();
 	connect(help->addAction("About " + name + "…"), &QAction::triggered, this, [this, name, wiki]
 		{
+			// 文字入りロゴを見出しとし、標準のAboutで左側に表示されるアイコンとの重複を避ける。
+			QDialog dialog(this);
+			dialog.setWindowTitle("About " + name);
+			auto layout = new QVBoxLayout(&dialog);
+			layout->setContentsMargins(24, 20, 24, 16);
+			layout->setSpacing(14);
+			auto logo = new QLabel;
+			logo->setAccessibleName(name);
+			logo->setPixmap(QIcon(":/app/adapt-ive-logo-with-text.svg").pixmap(QSize(352, 112), devicePixelRatioF()));
+			layout->addWidget(logo, 0, Qt::AlignHCenter);
+
+			// CMakeの正式名称は1行のまま保ち、表示するときだけToolkitの直後で改行する。
+			auto title = QString::fromUtf8(app_info::Title).toHtmlEscaped();
+			title.replace(" - ", "<br>- ");
 			const auto link = wiki.toHtmlEscaped();
 			const auto documentation = link.isEmpty() ? QString{} : "<p>Wiki: <a href=\"" + link + "\">" + link + "</a></p>";
-			const auto product = "<h2>" + name.toHtmlEscaped() + "</h2><p>" +
-				QString::fromUtf8(app_info::Title).toHtmlEscaped() + "<br>Version " +
-				QString::fromUtf8(app_info::Version).toHtmlEscaped() + "</p><p>" +
-				QString::fromUtf8(app_info::Copyright).toHtmlEscaped() + "</p>";
-			QMessageBox::about(this, "About " + name, product + documentation + "<h3>Credits</h3>"
-																				"<p>Built with OpenADAPT, <a href=\"https://www.qt.io/\">Qt</a> " +
-					QString::fromLatin1(qVersion()) + ", <a href=\"https://vtk.org/\">VTK</a>, "
-													  "<a href=\"https://github.com/paceholder/nodeeditor\">QtNodes</a>, "
-													  "<a href=\"https://github.com/biojppm/rapidyaml\">rapidyaml</a>, "
-													  "<a href=\"https://rapidjson.org/\">RapidJSON</a> and ColorM.</p>");
+			auto details = new QLabel("<b>" + title + "</b><p>Version " +
+				QString::fromUtf8(app_info::Version).toHtmlEscaped() + "<br>" +
+				QString::fromUtf8(app_info::Copyright).toHtmlEscaped() + "</p>" + documentation +
+				"<p><b>Credits</b><br>Built with OpenADAPT, <a href=\"https://www.qt.io/\">Qt</a> " +
+				QString::fromLatin1(qVersion()) + " (LGPLv3), <a href=\"https://vtk.org/\">VTK</a>, "
+				"<a href=\"https://github.com/paceholder/nodeeditor\">QtNodes</a>, "
+				"<a href=\"https://github.com/biojppm/rapidyaml\">rapidyaml</a> and ColorM.</p>");
+			details->setAlignment(Qt::AlignCenter);
+			details->setTextInteractionFlags(Qt::TextBrowserInteraction);
+			details->setOpenExternalLinks(true);
+			layout->addWidget(details);
+
+			// アプリ自身の著作権表示と同じ画面にQtの権利者とGPL・LGPL本文への入口を置く。
+			auto licenses = new QLabel("Qt © The Qt Company Ltd. and other contributors<br>"
+				"<a href=\"licenses\">Third-party licenses</a> (GNU LGPLv3 and GPLv3)");
+			licenses->setAlignment(Qt::AlignCenter);
+			licenses->setTextInteractionFlags(Qt::TextBrowserInteraction);
+			connect(licenses, &QLabel::linkActivated, &dialog, [&dialog]
+				{
+					ShowLicenses(&dialog);
+				});
+			layout->addWidget(licenses);
+			auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
+			connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+			layout->addWidget(buttons);
+			layout->setSizeConstraint(QLayout::SetFixedSize);
+			dialog.exec();
 		});
 }
 

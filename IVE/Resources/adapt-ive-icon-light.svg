@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-9 -9 146 146"
+     fill="none" stroke="#204F82" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+  <title>ADAPT-IVE — Workflow planes</title>
+  <desc>Three parallel detector planes with a branching track and ten nodes.</desc>
+
+  <!-- 角丸の外側だけを透過させ、背景と図柄は不透明にする。 -->
+  <rect x="-9" y="-9" width="146" height="146" rx="29.948718" stroke="none" fill="#F2F8FF"/>
+
+  <!-- 手前と奥の面にだけ色を置き、中央の面から背景が見えるようにする。 -->
+  <path fill="#BCE2FF" stroke="none" d="M22 17L50 31V123L22 109ZM78 5L106 19V111L78 97Z"/>
+
+  <!-- 経路を横切る縦線を省き、各面の上下の縁を同じ傾きでそろえる。 -->
+  <path d="M22 40V17L50 31V11L78 25V5L106 19V44M50 31V34M78 25V28"/>
+  <path d="M22 106V109L50 123V103L78 117V97L106 111V66M50 100V103M78 72V97"/>
+
+  <!-- 上枝は一枚目のノードで分岐し、下枝は二枚目、上枝は三枚目で主経路に合流する。 -->
+  <g stroke="#138DE2" stroke-width="6">
+    <path d="M8 76L120 52"/>
+    <path d="M8 54L36 48V70M36 48L64 42L84 37.71Q92 36 92 44V58"/>
+    <path d="M8 98L36 92L56 87.71Q64 86 64 78V64"/>
+  </g>
+
+  <g stroke="none" fill="#204F82">
+    <circle cx="8" cy="54" r="7.5"/>
+    <circle cx="8" cy="76" r="7.5"/>
+    <circle cx="8" cy="98" r="7.5"/>
+    <circle cx="36" cy="48" r="7.5"/>
+    <circle cx="36" cy="70" r="7" fill="#138DE2"/>
+    <circle cx="36" cy="92" r="7.5"/>
+    <circle cx="64" cy="42" r="7.5"/>
+    <circle cx="64" cy="64" r="7" fill="#138DE2"/>
+    <circle cx="92" cy="58" r="7" fill="#138DE2"/>
+    <circle cx="120" cy="52" r="7.5"/>
+  </g>
+</svg>

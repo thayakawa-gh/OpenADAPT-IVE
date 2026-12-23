@@ -75,8 +75,8 @@ extern "C"
 		int32_t(IVE_CALL* count)(void*, IVE_Path_v1, uint64_t*);
 		int32_t(IVE_CALL* cancelled)(void*);
 		const char*(IVE_CALL* error)(void*);
-		// 末尾の任意拡張。JSONのSchemaとデータの所有権もホスト内で完結させる。
-		int32_t(IVE_CALL* import_json)(void*, IVE_String_v1);
+		// 旧SDKとのABI互換性のための予約領域。常にNULL。
+		int32_t(IVE_CALL* reserved)(void*, IVE_String_v1);
 		// 名前付き出力用の任意拡張。返すのはホスト所有の不透明コンテキストであり、DTree本体ではない。
 		// 子コンテキストにも同じAPIを使う。名前は呼出中にコピーし、重複・空文字を禁止する。
 		int32_t(IVE_CALL* create_output)(void*, IVE_String_v1 name, void** output_context);

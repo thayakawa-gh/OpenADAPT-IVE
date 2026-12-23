@@ -53,7 +53,6 @@ struct Host
 	std::function<bool()> cancelled;
 	std::string error;
 	bool verified = false;
-	bool imported_json = false;
 	bool output_context = false;
 	std::vector<std::pair<std::string, std::unique_ptr<Host>>> outputs;
 	std::vector<std::vector<uint32_t>> types{ 1 };
@@ -87,8 +86,6 @@ struct Host
 	}
 	void Ready() const
 	{
-		if (imported_json)
-			throw InvalidArg("JSON import cannot be mixed with storage callbacks");
 		if (!verified)
 			throw InvalidArg("Call VerifyStructure before storage operations");
 	}
@@ -376,19 +373,7 @@ const IVE_Host_v1 api = {
 	{
 		return H(ctx).error.c_str();
 	},
-	[](void* ctx, IVE_String_v1 bytes) -> int32_t
-	{
-		auto& h = H(ctx);
-		return h.Guard([&]
-			{
-				if (!h.outputs.empty() || h.verified || h.types.size() != 1 || !h.names.empty())
-					throw InvalidArg("JSON import requires an empty reader context");
-				auto text = String(bytes);
-				h.source = DataSource::FromJson(QByteArray(text.data(), qsizetype(text.size())), {});
-				h.imported_json = true;
-				h.verified = true;
-			});
-	},
+	nullptr, // 旧SDK用の予約領域。後続のcreate_outputの位置を変えない。
 	[](void* ctx, IVE_String_v1 name, void** output) -> int32_t
 	{
 		auto& h = H(ctx);
@@ -544,8 +529,6 @@ static ReaderOutputs CallReader(const FileReader& reader, const QString& path,
 		if (!tree.verified)
 			throw InvalidArg("Reader returned without verifying its structure");
 		auto source = tree.source;
-		if (!tree.imported_json)
-			source->SetNativeSchema();
 		source->name = name.isEmpty() ? (input_file.exists() ? input_file.fileName() : reader.name) : name;
 		source->path = input_file.exists() ? input_file.absoluteFilePath() : path;
 		source->reader_library = reader.library;

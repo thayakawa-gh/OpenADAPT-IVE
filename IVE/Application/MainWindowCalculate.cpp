@@ -60,7 +60,6 @@ std::shared_ptr<DataSource> ResultSource(const CalculationResult& result, size_t
 						field.i64() = int64_t(value);
 				},
 				result.typed_values[row][column]);
-	source->SetNativeSchema();
 	return source;
 }
 

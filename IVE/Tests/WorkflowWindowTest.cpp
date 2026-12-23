@@ -163,7 +163,7 @@ void MainWindow::TestWorkflowWindow()
 				throw InvalidArg("Extraction must enable saving only when the selected Reader supplies a writer.");
 		};
 		const auto rank_path = export_directory.filePath("rank.json");
-		// JSON Readerにも保存関数は未定義。元データがJSONでも、本体側の代替経路は使わない。
+		// 試験用Readerは保存関数を提供しない。本体側の代替経路は使わない。
 		save_extraction(0, false, rank_path, false);
 		save_extraction(1, true, rank_path, false);
 		save_extraction(2, true, rank_path, false);
@@ -296,7 +296,6 @@ void MainWindow::TestWorkflowWindow()
 		joined_export->input_sources = { raw.plan->SharedSource(), saved_series };
 		joined_export->input_positions = { "origin" };
 		joined_export->joined_input = true;
-		joined_export->SetNativeSchema();
 		auto export_root = AddSource(joined_export, false);
 		RenderSpec export_spec;
 		export_spec.position[0] = "x";
@@ -907,7 +906,7 @@ void MainWindow::TestWorkflowWindow()
 		};
 		run_combined("r1:rows_x-r0:rows_y", "-96", true);
 		// Anchorを混在させてもデータrankは変わらず、現在位置を参照表から利用できる。
-		auto anchor_input = DataSource::FromJson("[{\"x\":5}]", "Calculation anchor");
+		auto anchor_input = test::LoadFixture("[{\"x\":5}]", "Calculation anchor");
 		auto anchor_root = AddSource(anchor_input, true);
 		RenderSpec anchor_spec;
 		anchor_spec.position = { "rows_x", "0", "0" };

@@ -9,7 +9,6 @@ qt="$RUNNER_TEMP/deps/qt/$QT_VERSION/macos"
 # Finderからもビルド時に指定した最小OSバージョンを確認できるようにする。
 plutil -insert LSMinimumSystemVersion -string "$MACOSX_DEPLOYMENT_TARGET" "$contents/Info.plist"
 licenses="$contents/Resources/licenses"
-cp -R "$RUNNER_TEMP/deps/licenses/." "$licenses/"
 cp OpenADAPT/LICENSE "$licenses/OpenADAPT.txt"
 
 # SDKの検査ツールにも本体と同じQtを使わせる。署名はすべての配置とパス修正の後で行う。
@@ -33,6 +32,17 @@ done
 # onefileに格納するPythonと拡張モジュールにはPyInstallerがアドホック署名を付ける。
 "$RUNNER_TEMP/mcp/bin/python" -m PyInstaller --noconfirm --onefile --name ADAPT-IVE-MCP \
     --distpath "$bin" --workpath "$RUNNER_TEMP/mcp-build" --specpath "$RUNNER_TEMP" MCP/server.py
+
+# onefileにまとめたモジュールもWindowsと同じ基準で収録する。
+python="$RUNNER_TEMP/mcp/bin/python"
+python_license=$("$python" -c 'import sys; print(sys.base_prefix + "/LICENSE.txt")')
+if [[ ! -s "$python_license" ]]; then
+    version=$("$python" -c 'import platform; print(platform.python_version())')
+    python_license="$RUNNER_TEMP/python-license.txt"
+    curl -fsSL --retry 3 "https://raw.githubusercontent.com/python/cpython/v$version/LICENSE" -o "$python_license"
+fi
+"$python" MCP/CollectLicenses.py "$RUNNER_TEMP/mcp-build/ADAPT-IVE-MCP/Analysis-00.toc" \
+    "$python_license" "$licenses/MCP.txt"
 
 # 配置後のバイナリに対して内側から順に署名し、最後に.app全体の整合性を検証する。
 while IFS= read -r -d '' library

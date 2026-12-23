@@ -1,3 +1,4 @@
+#include <IVE/Tests/ReaderFixture.h>
 #include <IVE/Application/AppInfo.h>
 #include <IVE/Application/MainWindow.h>
 #include <IVE/Application/UserDataDialog.h>
@@ -28,7 +29,9 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -192,6 +195,62 @@ bool MainWindow::RunSmokeTest()
 				has_action(name + " Wiki…") == !QSettings().value("Help/wiki", app_info::WikiUrl).toString().trimmed().isEmpty() &&
 				has_action("Report issues…") == !QSettings().value("Help/issues", app_info::IssuesUrl).toString().trimmed().isEmpty(),
 			"Help must only offer configured links");
+		// Helpから実際のAboutを開き、ロゴの読み込みと正式名称の改行を確認する。
+		require(!windowIcon().pixmap(32, 32).isNull(), "Window icon is available");
+		const auto review = qEnvironmentVariable("IVE_UI_REVIEW_DIRECTORY");
+		if (!review.isEmpty())
+			windowIcon().pixmap(32, 32).save(QDir(review).filePath("window-icon.png"));
+		bool logo_found = false, title_found = false, licenses_found = false;
+		QTimer::singleShot(0, this, [&]
+			{
+				auto dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+				if (!dialog)
+					return;
+				for (auto label : dialog->findChildren<QLabel*>())
+				{
+					if (label->accessibleName() == name && !label->pixmap().isNull())
+						logo_found = true;
+					if (label->text().contains("Toolkit<br>- Interactive Visualization") &&
+						!label->text().contains("<h2>" + name + "</h2>"))
+						title_found = true;
+				}
+				if (!review.isEmpty())
+					dialog->grab().save(QDir(review).filePath("about.png"));
+
+				// Aboutのリンクからオフラインで両ライセンスの原文に切り替えられることを確認する。
+				for (auto label : dialog->findChildren<QLabel*>())
+					if (label->text().contains("The Qt Company Ltd.") && label->text().contains("Third-party licenses"))
+						label->linkActivated("licenses");
+				auto list = dialog->findChild<QListWidget*>("licenseList");
+				auto text = dialog->findChild<QPlainTextEdit*>("licenseText");
+				if (list && text)
+				{
+					auto contains = [&](const QString& name, const QString& expected)
+					{
+						const auto items = list->findItems(name, Qt::MatchExactly);
+						if (items.size() != 1)
+							return false;
+						list->setCurrentItem(items.front());
+						return text->toPlainText().contains(expected);
+					};
+					if (!review.isEmpty())
+						list->window()->grab().save(QDir(review).filePath("licenses.png"));
+					licenses_found = contains("Qt", "https://download.qt.io/") &&
+						contains("LGPL-3.0-only", "GNU LESSER GENERAL PUBLIC LICENSE") &&
+						contains("GPL-3.0-only", "GNU GENERAL PUBLIC LICENSE") &&
+						contains("VTK", "Ken Martin") && contains("OpenADAPT", "MIT License");
+					list->window()->close();
+				}
+				dialog->accept();
+			});
+		for (auto action : findChildren<QAction*>())
+			if (action->text() == "About " + name + "…")
+			{
+				action->trigger();
+				break;
+			}
+		require(licenses_found, "About links to the bundled third-party licenses");
+		require(logo_found && title_found, "About contains the logo and two-line title");
 		auto toolbar = findChild<QToolBar*>("mainToolbar");
 		require(DescribeView()["sources"].toArray().isEmpty(), "Empty Workflow View before opening data");
 		// 削除した補助機能を、別メニューや右クリックに残さない。
@@ -331,7 +390,7 @@ bool MainWindow::RunSmokeTest()
 		m_collections->setCurrentItem(CurrentSourceItem());
 		RemoveSelected();
 		require(m_anchors->topLevelItemCount() == 0, "Removing an anchor removes its Anchor View entry");
-		auto source = DataSource::FromJson(
+		auto source = test::LoadFixture(
 			R"({"run":5,"events":[{"hits":[{"x":1,"y":2,"z":3},{"x":4,"y":5,"z":6}]},{"hits":[]},{"hits":[{"x":7,"y":8,"z":9}]}]})",
 			"GUI smoke");
 		auto root = AddSource(source, false);
@@ -735,7 +794,6 @@ bool MainWindow::RunSmokeTest()
 		require(actor_state->page == 1 && m_selected.size() == 1 && m_selected.front().position == Bpos{ 2, 0 },
 			"Find previous starts at the last individual match after Find all");
 		m_find_expression->setPlainText("(hits_x >= 1) &&\n(hits_x > 5)");
-		const auto review = qEnvironmentVariable("IVE_UI_REVIEW_DIRECTORY");
 		if (!review.isEmpty())
 		{
 			m_finder->grab().save(QDir(review).filePath("find-expression.png"));
@@ -849,7 +907,7 @@ bool MainWindow::RunSmokeTest()
 		// 先頭フィールドが長い複数行文字列でも、一覧の全行が巨大化しないことを確認する。
 		QString long_text = QStringLiteral("header\nsecond\r\n<third>\t") + QString(20000, 'x');
 		QJsonObject long_object{ { "header", long_text }, { "rows", QJsonArray{ QJsonObject{ { "x", 0 }, { "y", 0 }, { "z", 0 } } } } };
-		auto text_source = DataSource::FromJson(QJsonDocument(long_object).toJson(), "Multiline raw value");
+		auto text_source = test::LoadFixture(QJsonDocument(long_object).toJson(), "Multiline raw value");
 		auto text_root = AddSource(text_source, false);
 		// 異なるソースの選択も一方を捨てず、ソース別のルートにまとめる。
 		m_raw_model->SetSources({ native, text_source });
@@ -890,7 +948,7 @@ bool MainWindow::RunSmokeTest()
 		RemoveSelected();
 
 		// モデル上のIDだけでなく、実際の画面座標から各オブジェクトをPickする。
-		auto pick_source = DataSource::FromJson(R"([{"x":0,"y":0,"z":0},{"x":30,"y":0,"z":0},{"x":60,"y":0,"z":0}])",
+		auto pick_source = test::LoadFixture(R"([{"x":0,"y":0,"z":0},{"x":30,"y":0,"z":0},{"x":60,"y":0,"z":0}])",
 			"Triangle pick regression");
 		for (auto shape : { Shape::Cube, Shape::Arrow, Shape::Cylinder, Shape::Plane, Shape::Tube })
 		{

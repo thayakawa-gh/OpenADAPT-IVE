@@ -128,19 +128,19 @@ int main(int argc, char** argv)
 	QStandardPaths::setTestModeEnabled(true);
 	try
 	{
-		// 関数表の末尾拡張より前のホストでも、既存のJSON操作はサイズ検査を通る。
+		// 拡張前の関数表でも単一出力は利用でき、末尾の名前付き出力は利用できない。
 		IVE_Host_v1 legacy{};
 		legacy.version = 1;
-		legacy.size = offsetof(IVE_Host_v1, create_output);
-		legacy.import_json = [](void* context, IVE_String_v1) -> int32_t
+		legacy.size = offsetof(IVE_Host_v1, reserved);
+		legacy.verify = [](void* context) -> int32_t
 		{
 			*static_cast<bool*>(context) = true;
 			return 0;
 		};
-		bool imported = false;
-		plugin::DTree old_host_tree(&legacy, &imported);
-		old_host_tree.ImportJson("{}");
-		Check(imported, "ImportJson remains available on the pre-multiple-output host ABI");
+		bool verified = false;
+		plugin::DTree old_host_tree(&legacy, &verified);
+		old_host_tree.VerifyStructure();
+		Check(verified, "Single output remains available on the original host ABI");
 		Reject([&]
 			{
 				plugin::Outputs unsupported(&legacy, nullptr);

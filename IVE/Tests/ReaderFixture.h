@@ -4,9 +4,22 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 
 namespace adapt::ive::test
 {
+// メモリ上で用意した少量の入力も、テスト専用Readerで通常のTreeに変換する。
+inline std::shared_ptr<DataSource> LoadFixture(const QByteArray& bytes, const QString& name)
+{
+	QTemporaryFile file;
+	if (!file.open() || file.write(bytes) != bytes.size())
+		throw InvalidArg("Cannot write Reader fixture.");
+	file.close();
+	auto source = DataSource::Load(file.fileName(), {}, "IVEFixture");
+	source->name = name;
+	return source;
+}
+
 // 試験用データも通常のFilePath → Readerを通す。文書にデータを埋め込まず、
 // このfixtureが生存する間だけ入力ファイルを保持する。
 class ReaderFixture

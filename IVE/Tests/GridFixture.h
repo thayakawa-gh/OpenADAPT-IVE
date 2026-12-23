@@ -29,7 +29,6 @@ inline QString MakeGridFixture(const QString& directory)
 				tree[z][y].Push(40000. + 1000 * z + 10 * y + x);
 		}
 	}
-	source.SetNativeSchema();
 	const auto path = QDir(directory).filePath("grid.json");
 	source.Save(path);
 	return path;

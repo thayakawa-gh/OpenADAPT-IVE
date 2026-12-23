@@ -10,7 +10,7 @@ export CC=clang CXX=clang++
 cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/install" -DCMAKE_OSX_ARCHITECTURES="$(uname -m)" \
     -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DOpenADAPT_DIR="$RUNNER_TEMP/openadapt-install/cmake" \
-    -DCMAKE_PREFIX_PATH="$qt;$deps/vtk;$deps/ryml;$deps/rapidjson" \
+    -DCMAKE_PREFIX_PATH="$qt;$deps/vtk;$deps/ryml" \
     -DBUILD_TESTING=ON
 cmake --build "$build" --parallel 2 --target IVE IVECoreTest IVECalculationTest IVESelectionTest IVEReaderTest
 ctest --test-dir "$build" --output-on-failure --no-tests=error -R '^IVE(Core|Calculation|Selection|Readers)$'

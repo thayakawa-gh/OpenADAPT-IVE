@@ -1,3 +1,4 @@
+#include <IVE/Tests/ReaderFixture.h>
 #include <QStandardPaths>
 #include <IVE/Core/Yaml.h>
 #include <IVE/Calculation/Calculation.h>
@@ -10,6 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #ifdef _MSC_VER
 #include <crtdbg.h>
@@ -53,7 +55,7 @@ int main(int argc, char** argv)
 	try
 	{
 		// 整形前に値を文字列化せず、小数・整数・文字列それぞれの書式を検証する。
-		auto calculation_source = DataSource::FromJson(R"([{"x":1.25,"y":2.5,"id":9007199254740993,"name":"日本語"},{"x":4.5,"y":5.0,"id":16,"name":"next"}])", "calculation");
+		auto calculation_source = test::LoadFixture(R"([{"x":1.25,"y":2.5,"id":9007199254740993,"name":"日本語"},{"x":4.5,"y":5.0,"id":16,"name":"next"}])", "calculation");
 		std::vector<CalculationRow> calculation_rows{
 			{ { calculation_source, Bpos{ 0 } }, {} }, { { calculation_source, Bpos{ 1 } }, {} }
 		};
@@ -159,7 +161,7 @@ large: 9007199254740993
             {"id":10,"hits":[{"x":1,"y":2,"z":3},{"x":4,"y":5,"z":6}]},
             {"id":11,"hits":[]},
             {"id":12,"hits":[{"x":7,"y":8,"z":9}]}]})";
-		auto source = DataSource::FromJson(json, "test");
+		auto source = test::LoadFixture(json, "test");
 		Check(source->tree.GetMaxLayer() == 1, "Hierarchy was lost");
 		auto spec = RenderSpec{};
 		Check(spec.layer == 0 && spec.position[0] == "0", "No field-name inference in drawing defaults");
@@ -246,9 +248,9 @@ large: 9007199254740993
 			if (expected == 0)
 				Check(filtered.Build().positions.empty(), "A false filter builds an empty actor without a page");
 		}
-		auto extracted = DataSource::FromJson(source->ExtractJson({ Bpos{ 0, 1 }, Bpos{ 2, 0 } }), "extracted");
+		auto extracted = test::LoadFixture(source->ExtractJson({ Bpos{ 0, 1 }, Bpos{ 2, 0 } }), "extracted");
 		// ページ層の上下にも空の枝がある3層データで、集計とページ番号を検証する。
-		auto deep_source = DataSource::FromJson(R"({"groups":[
+		auto deep_source = test::LoadFixture(R"({"groups":[
 			{"id":0,"events":[{"tag":10,"hits":[]},{"tag":11,"hits":[{"x":1,"y":0,"z":0},{"x":9,"y":0,"z":0}]}]},
 			{"id":1,"events":[]},{"id":2,"events":[{"tag":12,"hits":[{"x":8,"y":0,"z":0}]}]}]})", "deep");
 		auto deep_spec = RenderSpec{};
@@ -284,10 +286,11 @@ large: 9007199254740993
 			"Extraction prunes unrelated ancestors");
 		Check(FieldText(extracted->tree, Bpos{ 0, 0 }, 0, 0) == "10", "Extraction keeps ancestor values");
 		Check(FieldText(extracted->tree, Bpos{ 0, 0 }, 1, 0) == "4", "Extraction keeps selected values");
-		auto parent = DataSource::FromJson(source->ExtractJson({ Bpos{ 0 } }), "parent");
+		auto parent = test::LoadFixture(source->ExtractJson({ Bpos{ 0 } }), "parent");
 		Check(parent->tree.GetSize(1_layer) == 2, "Selecting a parent keeps descendants");
 		auto empty = QJsonDocument::fromJson(source->ExtractJson({}));
-		Check(empty.object()["events"].toArray().isEmpty(), "Empty extraction is valid JSON");
+		const auto children = empty.object().value("data")["$children"];
+		Check(children.isArray() && children.toArray().isEmpty(), "Empty extraction is valid JSON");
 		Check(source->tree.GetSize(1_layer) == 3, "Extraction never mutates source");
 		auto saved_spec = spec;
 		saved_spec.variables = DecodeDefinitions({ { "cut", 4 }, { "nested", "${cut}+1" } });
@@ -347,10 +350,10 @@ large: 9007199254740993
 				sorted_rows == sorted_actors.positions,
 			"Sorted render identity");
 		Check(sorted_plan.Information(Bpos{ 0, 1 }) == "x=4; event=10", "Computed selection information");
-		auto sorted_export = DataSource::FromJson(source->ExtractJson(sorted_rows), "sorted");
+		auto sorted_export = test::LoadFixture(source->ExtractJson(sorted_rows), "sorted");
 		Check(FieldText(sorted_export->tree, Bpos{ 0, 0 }, 1, 0) == "7", "Sorted extraction preserves branch order");
 		// 複数キーの同値順、任意の置換サイクル、祖先が切り替わる集約式を同時に確認する。
-		auto sort_source = DataSource::FromJson(R"({"rows":[
+		auto sort_source = test::LoadFixture(R"({"rows":[
 			{"n":3,"s":"b","children":[{"v":7}]},{"n":1,"s":"c","children":[{"v":5}]},
 			{"n":2,"s":"a","children":[{"v":1}]},{"n":1,"s":"c","children":[{"v":4}]},
 			{"n":3,"s":"a","children":[{"v":8}]},{"n":0,"s":"z","children":[{"v":0}]},
@@ -384,7 +387,7 @@ large: 9007199254740993
 		Check(RenderPlan(sort_source, multi_sort).Rows() ==
 			std::vector<Bpos>{ Bpos{ 5 }, Bpos{ 2 }, Bpos{ 1 }, Bpos{ 3 }, Bpos{ 6 }, Bpos{ 0 }, Bpos{ 4 } },
 			"Reused sort expressions read outer values from the current row");
-		auto precise = DataSource::FromJson(R"([{"n":9007199254740993},{"n":9007199254740992}])", "precise");
+		auto precise = test::LoadFixture(R"([{"n":9007199254740993},{"n":9007199254740992}])", "precise");
 		multi_sort.sort = { "rows_n" };
 		multi_sort.alpha = "1";
 		Check(RenderPlan(precise, multi_sort).Rows() == std::vector<Bpos>{ Bpos{ 1 }, Bpos{ 0 } },
@@ -432,7 +435,7 @@ large: 9007199254740993
 			alpha_result.Actor()->RemoveObject(0);
 		}
 		auto mesh_source =
-			DataSource::FromJson(R"([{"x":0,"y":0,"z":0},{"x":10,"y":0,"z":0},{"x":0,"y":10,"z":0}])", "mesh");
+			test::LoadFixture(R"([{"x":0,"y":0,"z":0},{"x":10,"y":0,"z":0},{"x":0,"y":10,"z":0}])", "mesh");
 		auto mesh_spec = RenderSpec{};
 		mesh_spec.position = { "rows_x", "rows_y", "rows_z" };
 		mesh_spec.shape = Shape::Delaunay;
@@ -447,15 +450,13 @@ large: 9007199254740993
 		label_spec.label = "hits_x*1.0";
 		label_spec.label_format = "x={:.2f}";
 		Check(RenderPlan(source, label_spec).Build().positions.size() == 1, "Numeric label formatting");
-		QByteArray large = "[";
+		// 大量描画の試験は入力形式に依存させず、座標を直接格納する。
+		auto large_source = std::make_shared<DataSource>();
+		large_source->tree.SetTopLayer({});
+		large_source->tree.AddLayer({ { "rows_x", FieldType::I32 }, { "rows_y", FieldType::I32 }, { "rows_z", FieldType::I32 } });
+		large_source->tree.VerifyStructure();
 		for (int i = 0; i < 20000; ++i)
-		{
-			if (i)
-				large += ',';
-			large += QString("{\"x\":%1,\"y\":0,\"z\":0}").arg(i).toUtf8();
-		}
-		large += ']';
-		auto large_source = DataSource::FromJson(large, "GPU scale test");
+			large_source->tree.Push(i, 0, 0);
 		auto large_spec = RenderSpec{};
 		large_spec.position = { "rows_x", "rows_y", "rows_z" };
 		large_spec.gpu = true;
@@ -484,7 +485,7 @@ large: 9007199254740993
 		}
 		QTemporaryDir dir;
 		// 多角形・Stripsを含む全セルを調べ、Pickが元の行へ戻ることを検証する。
-		auto pick_source = DataSource::FromJson(R"([{"x":0,"y":0,"z":0},{"x":30,"y":0,"z":0},{"x":60,"y":0,"z":0}])",
+		auto pick_source = test::LoadFixture(R"([{"x":0,"y":0,"z":0},{"x":30,"y":0,"z":0},{"x":60,"y":0,"z":0}])",
 			"Pick regression");
 		for (auto shape : { Shape::Sphere, Shape::Cube, Shape::Arrow, Shape::Cylinder, Shape::Plane, Shape::Tube })
 		{
@@ -522,24 +523,22 @@ large: 9007199254740993
 		Check(restored->tree.GetSize(1_layer) == 3, "JSON round trip");
 		Check(restored->tree.GetFieldInfosIn(1) == source->tree.GetFieldInfosIn(1),
 			"JSON field names round trip");
-		auto array = DataSource::FromJson(R"([{"x":1,"y":2,"z":3}])", "array");
-		array->Save(path);
-		Check(DataSource::Load(path, {}, "IVEFixture")->array_root, "Array root round trip");
-		auto boolean = DataSource::FromJson(R"({"flag":true})", "bool");
-		boolean->Save(path);
-		QFile bool_file(path);
-		Check(bool_file.open(QIODevice::ReadOnly), "Read bool export");
-		Check(bool_file.readAll().contains("true"), "Boolean JSON round trip");
-		bool_file.close();
-		Throws(
-			[&]
-			{
-				DataSource::FromJson(R"({"rows":[]})", "empty");
-			});
-		auto mixed = DataSource::FromJson(R"([{"x":1},{"x":1.5}])", "mixed");
-		Check(mixed->tree.GetFieldInfosIn(0)[0].second == FieldType::F64, "Numeric type promotion scans all rows");
-		auto reordered = DataSource::FromJson(R"({"events":[{"hits":[{"x":1}],"id":2}]})", "order");
-		Check(FieldText(reordered->tree, Bpos{ 0 }, 0, 0) == "2", "Field after nested array");
+		// 文字列や64bit整数をQtのJSON出力で変質させない。
+		const auto saved = QJsonDocument::fromJson(calculation_source->ToJson()).object();
+		const auto first_saved = saved["data"]["$children"].toArray().first().toObject();
+		Check(saved["$ive"] == "tree/1" && first_saved["rows_id"].toInteger() == INT64_C(9007199254740993) &&
+				first_saved["rows_name"] == "日本語", "Exact integer and UTF-8 JSON export");
+		// Qtへ非有限値をそのまま渡すとnullになる。型付きの保存形式では文字列として区別する。
+		DataSource special;
+		special.tree.SetTopLayer({});
+		special.tree.AddLayer({ { "value", FieldType::F64 } });
+		special.tree.VerifyStructure();
+		special.tree.Push(std::numeric_limits<double>::quiet_NaN());
+		special.tree.Push(std::numeric_limits<double>::infinity());
+		special.tree.Push(-std::numeric_limits<double>::infinity());
+		const auto numbers = QJsonDocument::fromJson(special.ToJson()).object().value("data")["$children"].toArray();
+		Check(numbers.size() == 3 && numbers[0]["value"] == "NaN" && numbers[1]["value"] == "Infinity" &&
+				numbers[2]["value"] == "-Infinity", "Non-finite values remain distinct in JSON");
 		for (const auto& condition : { "0", "0.5", "256", "events_id == 12" })
 		{
 			auto numeric_spec = RenderSpec{};
@@ -551,36 +550,11 @@ large: 9007199254740993
 			const auto expected = std::string(condition) == "0" ? 0u : std::string(condition) == "events_id == 12" ? 1u : 2u;
 			Check(numeric_plan.Build(0).positions.size() == expected, "Fixed-layer / numeric filter");
 		}
-		Throws(
-			[&]
-			{
-				DataSource::FromJson(R"({"a":[{"x":1}],"b":[{"y":2}]})", "siblings");
-			});
-		Throws(
-			[&]
-			{
-				DataSource::FromJson(R"([{"x":1},{"x":2,"later":3}])", "missing");
-			});
-		Throws(
-			[&]
-			{
-				DataSource::FromJson(R"({"a":[1,2]})", "scalars");
-			});
-		Throws(
-			[&]
-			{
-				DataSource::FromJson(R"({"x":null})", "null");
-			});
 		spec.filter = "no_such_field > 0";
 		Throws(
 			[&]
 			{
 				RenderPlan(source, spec);
-			});
-		Throws(
-			[&]
-			{
-				DataSource::FromJson("{broken", "bad");
 			});
 		std::cout << "IVE core tests passed\n";
 		return 0;

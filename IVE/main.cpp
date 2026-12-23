@@ -13,6 +13,7 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QSurfaceFormat>
+#include <QIcon>
 #include <QTimer>
 #include <QTemporaryDir>
 #include <QLocalServer>
@@ -185,6 +186,12 @@ int main(int argc, char** argv)
 		return 1;
 	}
 	QApplication app(argc, argv);
+	// メインウィンドウと各ダイアログのタイトルバーに同じマークを使う。
+	app.setWindowIcon(QIcon(":/app/adapt-ive-icon-light.svg"));
+#ifdef Q_OS_LINUX
+	// Waylandでも起動中のウィンドウをインストール済みのアプリに対応付ける。
+	app.setDesktopFileName("org.openadapt.ive");
+#endif
 	QTemporaryDir smoke_settings;
 	if (smoke_mode)
 	{

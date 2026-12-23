@@ -147,7 +147,7 @@ std::shared_ptr<DataSource> ExtractColumns(const Container& container, const Wor
 		{
 			QList<ExtractColumn> retained;
 			for (LayerType layer = -1; layer <= container.GetMaxLayer(); ++layer)
-				for (const auto& [name, type] : stream.sources.front()->schema.GetLayerSpec(layer).fields)
+				for (const auto& [name, type] : stream.sources.front()->Fields(layer))
 					// 明示列は同名の入力列を置き換える。式の評価対象は置換前の入力Tree。
 					if (std::ranges::none_of(columns, [&](const auto& column)
 							{
@@ -186,7 +186,6 @@ std::shared_ptr<DataSource> ExtractColumns(const Container& container, const Wor
 	for (size_t i = 1; i < fields.size(); ++i)
 		result->tree.AddLayer(fields[i]);
 	result->tree.VerifyStructure();
-	result->SetNativeSchema();
 	const auto depth = LayerType(fields.size() - 2);
 	auto predicate = Parse(container, ExpandVariables(stream.condition.isEmpty() ? "1" : stream.condition.toStdString(), stream.parameters));
 	if (predicate.GetLayer() > depth)
@@ -222,7 +221,7 @@ QString Hierarchy(const DataSource& source)
 	for (LayerType layer = -1; layer <= source.tree.GetMaxLayer(); ++layer)
 	{
 		QStringList fields;
-		for (const auto& [name, type] : source.schema.GetLayerSpec(layer).fields)
+		for (const auto& [name, type] : source.Fields(layer))
 			fields << QString::fromStdString(std::format("    {}  ({})", name, DFieldInfo::GetTagTypeString(type)));
 		layers << QString("Layer %1").arg(layer) + (fields.isEmpty() ? QString("  (empty)") : "\n" + fields.join('\n'));
 	}

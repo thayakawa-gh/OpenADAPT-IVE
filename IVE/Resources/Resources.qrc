@@ -1,4 +1,8 @@
 <RCC>
+  <qresource prefix="/app">
+    <file>adapt-ive-icon-light.svg</file>
+    <file>adapt-ive-logo-with-text.svg</file>
+  </qresource>
   <qresource prefix="/icons">
     <file alias="visible.svg">Icons/visible.svg</file>
     <file alias="invisible.svg">Icons/invisible.svg</file>

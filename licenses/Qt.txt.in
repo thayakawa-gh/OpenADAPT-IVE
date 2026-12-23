@@ -1,0 +1,32 @@
+Qt @Qt6_VERSION@
+Copyright (C) The Qt Company Ltd. and other contributors.
+
+ADAPT-IVE dynamically links to Qt under the GNU Lesser General Public
+License, version 3 (LGPLv3). The notices for code included in Qt are
+in Qt-Third-Party.txt. The full license texts are available here and
+in the licenses directory, in LGPL-3.0-only.txt and GPL-3.0-only.txt.
+
+Corresponding Qt source for the official Windows and macOS builds
+
+Qt Base (Core, GUI, Widgets, Network, OpenGL and platform plugins)
+https://download.qt.io/archive/qt/@qt_series@/@Qt6_VERSION@/submodules/qtbase-everywhere-src-@Qt6_VERSION@.tar.xz
+
+Qt SVG
+https://download.qt.io/archive/qt/@qt_series@/@Qt6_VERSION@/submodules/qtsvg-everywhere-src-@Qt6_VERSION@.tar.xz
+
+Full Qt release and build instructions
+https://download.qt.io/archive/qt/@qt_series@/@Qt6_VERSION@/
+https://doc.qt.io/qt-6/build-sources.html
+
+For distribution packages, obtain the matching source and patches
+from the distributor of your Qt libraries.
+
+Replacing Qt
+
+You may modify Qt, replace it with a compatible version, and reverse
+engineer ADAPT-IVE to debug your changes to Qt. Keep the same architecture,
+binary interface and plugin layout. On Windows, replace the Qt DLLs and
+plugins next to the executable. On macOS, replace the frameworks and
+plugins inside Contents/Frameworks and Contents/PlugIns, then re-sign
+the modified local app with an ad hoc signature. On Linux, use a
+compatible system installation or rebuild against your preferred Qt.

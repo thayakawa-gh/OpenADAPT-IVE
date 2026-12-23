@@ -16,6 +16,7 @@ foreach(plugin IN ITEMS Fixture Series)
         RUNTIME_OUTPUT_DIRECTORY "${ive_binary_dir}/plugins/readers"
         LIBRARY_OUTPUT_DIRECTORY "${ive_binary_dir}/plugins/readers")
 endforeach()
+target_link_libraries(IVEFixture PRIVATE Qt6::Core)
 add_custom_target(IVETestInputs DEPENDS IVEFixture IVESeries)
 foreach(workflow IN ITEMS fixture series series-all)
     file(GENERATE OUTPUT "${ive_binary_dir}/workflows/${workflow}.yaml"
@@ -168,6 +169,11 @@ if(WIN32)
     # 過去のインストールで残ったファイルと区別するため、今回の配置先を出力から検査する。
     set_tests_properties(IVEInstall PROPERTIES FIXTURES_SETUP InstalledIVE TIMEOUT 90
         FAIL_REGULAR_EXPRESSION "/plugins/readers/;/workflows/")
+    add_test(NAME IVEInstalledLicenses COMMAND "${CMAKE_COMMAND}"
+        "-Ddirectory=${install_prefix}/${ive_resource_directory}/licenses"
+        "-Dwith_mcp=${IVE_BUILD_MCP}" "-Dqt_version=${Qt6_VERSION}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckLicenses.cmake")
+    set_tests_properties(IVEInstalledLicenses PROPERTIES FIXTURES_REQUIRED InstalledIVE)
     add_test(NAME IVEInstalledSmoke COMMAND "${install_prefix}/${ive_install_directory}/$<TARGET_FILE_NAME:IVE>" --smoke-test)
     set_tests_properties(IVEInstalledSmoke PROPERTIES FIXTURES_REQUIRED InstalledIVE TIMEOUT 60)
     add_test(NAME IVEInstalledReaderCheck

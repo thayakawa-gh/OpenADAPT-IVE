@@ -2,8 +2,7 @@
 #define ADAPT_IVE_CORE_DATASOURCE_H
 
 #include <OpenADAPT/ADAPT.h>
-#include <OpenADAPT/FileIO.h>
-#include <QString>
+#include <QStringList>
 #include <QJsonObject>
 #include <QUuid>
 #include <algorithm>
@@ -20,20 +19,16 @@ struct SourcePosition
 	Bpos position;
 };
 
-// 描画が参照中のソースは変更しない。元のSchemaを保持し、保存時にも階層と型を維持する。
+// 描画が参照中のソースは変更しない。保存時の階層と型はTreeから取得する。
 struct DataSource
 {
 	// 同名の入力や再実行で生成した別のExtractを区別する。共有中は同じIDを使い、保存はしない。
 	QString data_id = QUuid::createUuid().toString(QUuid::WithoutBraces);
 	DTree tree;
-	json::Schema schema;
 	QString name;
 	QString path;
 	// Sourceの表示に使う読込元。引数はファイル名と限らないので、DLLに渡した文字列を保つ。
 	QString reader_library, reader_argument, reader_output;
-	bool array_root = false;
-	bool single_object_root = false;
-	bool native_schema = false;
 	// Extractが同じ並列走査で記録した枝位置。保存用Schemaには含めない。
 	std::vector<std::shared_ptr<const DataSource>> input_sources;
 	std::vector<std::string> input_positions;
@@ -102,12 +97,12 @@ struct DataSource
 	}
 
 	static std::shared_ptr<DataSource> Load(const QString& path, std::function<bool()> cancelled, const QString& reader_id);
-	static std::shared_ptr<DataSource> FromJson(const QByteArray& bytes, const QString& name);
-	void SetNativeSchema();
+	// 表示・保存する列にExtractが保持する元位置を含めない。
+	std::vector<std::pair<std::string, FieldType>> Fields(LayerType layer) const;
+	QJsonObject RowValues(DTree::ConstElementRef branch, LayerType layer, const QStringList& fields = {}) const;
 	void Save(const QString& path) const;
 	QByteArray ToJson() const;
-	// 選択枝の祖先と子孫を残す。空の抽出結果もJSONとして保存できるが、
-	// 型の推定に必要な行がない場合は再読み込みできない。
+	// 選択枝の祖先と子孫を残す。空でも階層・型情報は保存する。
 	QByteArray ExtractJson(const std::vector<Bpos>& positions) const;
 };
 

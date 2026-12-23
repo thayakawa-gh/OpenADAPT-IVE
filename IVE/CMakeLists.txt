@@ -19,7 +19,6 @@ if(missing_parsers)
         "and set OpenADAPT_DIR to its installed cmake directory.")
 endif()
 
-find_package(RapidJSON CONFIG REQUIRED)
 find_package(ryml CONFIG REQUIRED)
 
 # Qt公式のnatvisを利用側へ伝え、実行ファイルとReader DLLのPDBへ埋め込む。
@@ -53,40 +52,20 @@ block()
 endblock()
 
 add_library(IVECore
-    Core/ApplicationSettings.cpp Core/Yaml.cpp Core/DataSource.cpp Core/NativeJson.cpp Core/FileReaders.cpp
+    Core/ApplicationSettings.cpp Core/Yaml.cpp Core/DataSource.cpp Core/FileReaders.cpp
     Core/RenderPipeline.cpp Core/RenderIndex.cpp Core/RenderSettings.cpp Core/Expressions.cpp Core/ExpressionDefinitions.cpp Core/Find.cpp
     Calculation/Calculation.cpp Calculation/CalculationSelection.cpp Calculation/CalculationPreset.cpp Core/ResourcePaths.cpp
     Core/Extraction.cpp Core/FileWriters.cpp Core/DataInspection.cpp Core/ExpressionCatalog.cpp
     Plot/PlotData.cpp Plot/PlotPoints.cpp
     Workflow/Workflow.cpp Workflow/WorkflowDisplay.cpp Workflow/WorkflowModel.cpp Workflow/WorkflowSerialization.cpp Workflow/WorkflowStrings.cpp)
 target_compile_features(IVECore PUBLIC cxx_std_23)
-target_compile_definitions(IVECore PUBLIC QT_NO_KEYWORDS ADAPT_USE_RAPIDJSON)
+target_compile_definitions(IVECore PUBLIC QT_NO_KEYWORDS)
 target_compile_options(IVECore PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4;/utf-8;/bigobj>)
 target_include_directories(IVECore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(IVECore
     PRIVATE VTK::fmt
-    PUBLIC Renderer Qt6::Core Qt6::Gui OpenADAPT::Parser_DTree RapidJSON IVEQtVisualizers
+    PUBLIC Renderer Qt6::Core Qt6::Gui OpenADAPT::Parser_DTree IVEQtVisualizers
     PRIVATE OpenADAPT::Parser_ConstJRR OpenADAPT::Parser_ConstJRRR ryml::ryml)
-
-# macOS 26より前のlibc++には浮動小数点版のstd::from_charsがない。
-# 該当するOpenADAPTのときだけビルド先に互換ヘッダを生成し、整数の変換と元のインストールは変更しない。
-if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 26)
-    get_target_property(openadapt_include OpenADAPT::OpenADAPT INTERFACE_INCLUDE_DIRECTORIES)
-    set(json_header "${openadapt_include}/OpenADAPT/FileIO/Json.h")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${json_header}")
-    file(READ "${json_header}" json_source)
-    set(conversion "std::from_chars(s.data(), s.data() + s.size(), out)")
-    string(FIND "${json_source}" "${conversion}" position)
-    if(NOT position EQUAL -1)
-        # VTK同梱版の名前空間マクロは、このヘッダの外へ持ち出さない。
-        string(REPLACE "${conversion}" "fast_float::from_chars(s.data(), s.data() + s.size(), out)" json_source "${json_source}")
-        set(compat "${CMAKE_CURRENT_BINARY_DIR}/macos-compat")
-        file(CONFIGURE OUTPUT "${compat}/OpenADAPT/FileIO/Json.h"
-            CONTENT "#include <vtkfast_float.h>\n${json_source}\n#undef fast_float\n" @ONLY)
-        target_include_directories(IVECore BEFORE PUBLIC "${compat}")
-        target_link_libraries(IVECore PUBLIC VTK::fast_float)
-    endif()
-endif()
 
 # 4入力以上のJoinは、インストール済みのパーサが連続して揃う範囲で有効にする。
 set(workflow_ranks 3)
@@ -119,7 +98,6 @@ add_library(IVEApplication OBJECT
     Application/MainWindowWorkflow.cpp Commands/WorkflowApi.cpp Application/MainWindowCalculate.cpp Commands/CalculationApi.cpp Commands/Instances.cpp Commands/ViewInspection.cpp)
 set_target_properties(IVEApplication PROPERTIES AUTOMOC ON AUTORCC ON)
 # アプリ本体とGUI試験の両方で同じ製品情報を参照する。
-configure_file(Application/AppInfo.h.in generated/IVE/Application/AppInfo.h @ONLY)
 target_include_directories(IVEApplication PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_compile_options(IVEApplication PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/W4;/utf-8;/bigobj>)
 target_link_libraries(IVEApplication PUBLIC IVEWorkflowWidgets Qt6::Widgets Qt6::OpenGLWidgets Qt6::Network Qt6::Svg VTK::GUISupportQt)
@@ -128,11 +106,22 @@ add_executable(IVE main.cpp)
 set_target_properties(IVE PROPERTIES OUTPUT_NAME "${IVE_APP_NAME}")
 target_link_libraries(IVE PRIVATE IVEApplication)
 vtk_module_autoinit(TARGETS IVEApplication IVE MODULES VTK::GUISupportQt)
-if(APPLE)
+if(WIN32)
+    # 実行ファイルのアイコンはQtの初期化前にもWindowsから参照できるようにする。
+    target_sources(IVE PRIVATE Resources/Windows.rc)
+    set_source_files_properties(Resources/Windows.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/adapt-ive-icon-light.ico")
+elseif(APPLE)
+    # FinderやDockは起動前にInfo.plistからアプリのアイコンを取得する。
+    set(ive_icon "adapt-ive-icon-light.icns")
+    target_sources(IVE PRIVATE "Resources/${ive_icon}")
+    set_source_files_properties("Resources/${ive_icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+
     # 画面上ではalpha等の表記を維持し、Info.plistのバージョンは数値部分だけにする。
     string(REGEX MATCH "^[0-9]+[.][0-9]+[.][0-9]+" bundle_version "${IVE_APP_VERSION}")
     set_target_properties(IVE PROPERTIES
         MACOSX_BUNDLE ON
+        MACOSX_BUNDLE_ICON_FILE "${ive_icon}"
         MACOSX_BUNDLE_BUNDLE_NAME "${IVE_APP_NAME}"
         MACOSX_BUNDLE_GUI_IDENTIFIER "org.openadapt.ive"
         MACOSX_BUNDLE_BUNDLE_VERSION "${bundle_version}"
@@ -160,7 +149,8 @@ if(APPLE)
     set(ive_resources "$<TARGET_BUNDLE_CONTENT_DIR:IVE>/Resources")
     set(ive_resource_directory "${IVE_APP_NAME}.app/Contents/Resources")
 endif()
-file(GENERATE OUTPUT "${ive_resources}/licenses/QtNodes.rst" INPUT "${qtnodes_source}/LICENSE.rst")
+include(Licenses.cmake)
+configure_file(Application/AppInfo.h.in generated/IVE/Application/AppInfo.h @ONLY)
 
 # Readerの試験はGUIと別プロセスで行い、DLLの読込・検証は同じIVECoreに任せる。
 add_executable(IVEReaderCheck ReaderCheck.cpp)
@@ -206,7 +196,17 @@ if(APPLE)
 else()
     install(TARGETS IVE RUNTIME DESTINATION "${ive_install_directory}")
 endif()
-install(FILES "${qtnodes_source}/LICENSE.rst" DESTINATION "${ive_resource_directory}/licenses" RENAME QtNodes.rst)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # WaylandのアプリID、デスクトップエントリ、アイコンの名前を揃える。
+    # SVGを使用しない環境にも同じマークを表示できるように48px版を併設する。
+    configure_file(Resources/org.openadapt.ive.desktop.in org.openadapt.ive.desktop @ONLY)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.openadapt.ive.desktop"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(FILES Resources/adapt-ive-icon-light.svg
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps" RENAME org.openadapt.ive.svg)
+    install(FILES Resources/adapt-ive-icon-light-48.png
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/48x48/apps" RENAME org.openadapt.ive.png)
+endif()
 if(IVE_FFMPEG_EXECUTABLE)
     install(PROGRAMS "${IVE_FFMPEG_EXECUTABLE}" DESTINATION "${ive_install_directory}")
 endif()

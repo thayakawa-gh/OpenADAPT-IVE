@@ -44,7 +44,6 @@ std::shared_ptr<DataSource> Tree(const char* parent, const char* child, double b
 	source->tree.Push(base + 10.);
 	source->tree[1].Push(5.);
 	source->tree[1].Push(9.);
-	source->SetNativeSchema();
 	return source;
 }
 } // namespace

@@ -58,7 +58,7 @@ bool WorkflowEditor::EditDraw(const QString& id, DrawSettings settings)
 	QStringList fields;
 	if (source)
 		for (LayerType layer = -1; layer <= source->tree.GetMaxLayer(); ++layer)
-			for (const auto& [name, type] : source->schema.GetLayerSpec(layer).fields)
+			for (const auto& [name, type] : source->Fields(layer))
 				fields << QString::fromStdString(name);
 	auto variables = new ExpressionDefinitionsEditor;
 	variables->SetDefinitions(spec.variables);

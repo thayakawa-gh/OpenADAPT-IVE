@@ -431,7 +431,7 @@ void CheckJsonWorkflow()
 // GUIが提示する全形状の設定を、実際の描画経路でも受理して反映できることを確かめる。
 void CheckActorProperties()
 {
-	auto source = DataSource::FromJson(R"({"rows":[{"x":0,"y":0},{"x":1,"y":0},{"x":0,"y":1}]})", "points");
+	auto source = test::LoadFixture(R"({"rows":[{"x":0,"y":0},{"x":1,"y":0},{"x":0,"y":1}]})", "points");
 	for (const auto shape : { Shape::Sphere, Shape::Cube, Shape::Arrow, Shape::Cylinder, Shape::Plane,
 			 Shape::Line, Shape::Tube, Shape::Delaunay, Shape::Label })
 	{

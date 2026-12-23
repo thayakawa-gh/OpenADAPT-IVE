@@ -138,7 +138,7 @@ int main(int argc, char** argv)
 				hsv_image->GetScalarComponentAsDouble(0, 0, 0, 3) == 127.,
 			"Parser color space reaches VolumeActor");
 		auto bytes = draw.source->ToJson();
-		auto restored = DataSource::FromJson(bytes, "restored");
+		auto restored = test::LoadFixture(bytes, "restored");
 		auto restored_actor = RenderPlan(restored, draw.spec).Build();
 		Check(Pixel(Volume(restored_actor).GetImageData(), 5, 3, 3) == int((1. - 43035. / 65535.) * 255.), "Grid native DTree save/reload");
 		Reject([&]

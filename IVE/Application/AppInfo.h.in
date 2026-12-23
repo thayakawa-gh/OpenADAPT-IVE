@@ -8,6 +8,7 @@ inline constexpr char Name[] = R"ive(@IVE_APP_NAME@)ive";
 inline constexpr char Title[] = R"ive(@IVE_APP_TITLE@)ive";
 inline constexpr char Version[] = R"ive(@IVE_APP_VERSION@)ive";
 inline constexpr char Copyright[] = R"ive(@IVE_APP_COPYRIGHT@)ive";
+inline constexpr char LicenseDirectory[] = R"ive(@ive_license_path@)ive";
 inline constexpr char WikiUrl[] = R"ive(@IVE_WIKI_URL@)ive";
 inline constexpr char IssuesUrl[] = R"ive(@IVE_ISSUES_URL@)ive";
 } // namespace adapt::ive::app_info

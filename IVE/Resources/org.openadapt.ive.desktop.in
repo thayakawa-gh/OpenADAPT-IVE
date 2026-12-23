@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=@IVE_APP_NAME@
+Comment=@IVE_APP_TITLE@
+Exec=@IVE_APP_NAME@ %F
+Icon=org.openadapt.ive
+StartupWMClass=@IVE_APP_NAME@
+Terminal=false
+Categories=Science;DataVisualization;
