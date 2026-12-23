@@ -1,0 +1,14 @@
+#ifndef ADAPT_IVE_APPLICATION_APPINFO_H
+#define ADAPT_IVE_APPLICATION_APPINFO_H
+
+// CMakeで指定した製品情報。表示名の変更で設定の保存先や通信先を変えない。
+namespace adapt::ive::app_info
+{
+inline constexpr char Name[] = R"ive(@IVE_APP_NAME@)ive";
+inline constexpr char Title[] = R"ive(@IVE_APP_TITLE@)ive";
+inline constexpr char Version[] = R"ive(@IVE_APP_VERSION@)ive";
+inline constexpr char Copyright[] = R"ive(@IVE_APP_COPYRIGHT@)ive";
+inline constexpr char WikiUrl[] = R"ive(@IVE_WIKI_URL@)ive";
+inline constexpr char IssuesUrl[] = R"ive(@IVE_ISSUES_URL@)ive";
+} // namespace adapt::ive::app_info
+#endif

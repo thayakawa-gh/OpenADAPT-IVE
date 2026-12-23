@@ -1,0 +1,72 @@
+Version: 1
+Nodes:
+  - Id: data_folder
+    Type: FolderPath
+    EditOnOpen: true
+    Inputs: []
+    Position: [0, 200]
+    Settings: {Path: events}
+  - Id: event_paths
+    Type: StringFormat
+    EditOnOpen: true
+    Inputs: [data_folder]
+    Position: [530, 200]
+    Settings:
+      Parameters: {event: 101}
+      Outputs:
+        - {Name: RED, Format: '{input0}/{event:06}/red.json'}
+        - {Name: GREEN, Format: '{input0}/{event:06}/green.json'}
+        - {Name: BLUE, Format: '{input0}/{event:06}/blue.json'}
+  - Id: red
+    Type: Reader
+    Inputs: [event_paths]
+    InputPorts: [0]
+    Position: [1250, 0]
+    Settings: {Reader: IVEFixture}
+  - Id: green
+    Type: Reader
+    Inputs: [event_paths]
+    InputPorts: [1]
+    Position: [1250, 400]
+    Settings: {Reader: IVEFixture}
+  - Id: blue
+    Type: Reader
+    Inputs: [event_paths]
+    InputPorts: [2]
+    Position: [1250, 800]
+    Settings: {Reader: IVEFixture}
+  - Id: draw_red
+    Type: Draw
+    Inputs: [red]
+    Position: [1780, 0]
+    Settings:
+      Version: 1
+      Shape: 0
+      Layer: 0
+      Position: [hits_x, hits_y, hits_z]
+      Color: ['0.2', '0.7', '1']
+  - Id: draw_green
+    Type: Draw
+    Inputs: [green]
+    Position: [1780, 630]
+    Settings:
+      Version: 1
+      Shape: 0
+      Layer: 0
+      Position: [hits_x, hits_y, hits_z]
+      Color: ['1', '0.5', '0.1']
+  - Id: draw_blue
+    Type: Draw
+    Inputs: [blue]
+    Position: [1780, 1260]
+    Settings:
+      Version: 1
+      Shape: 0
+      Layer: 0
+      Position: [hits_x, hits_y, hits_z]
+      Color: ['0.4', '1', '0.3']
+  - Id: event_display
+    Type: Scene
+    Inputs: [draw_red, draw_green, draw_blue]
+    Position: [2400, 450]
+    Settings: {}

@@ -1,0 +1,51 @@
+Version: 1
+Id: series-all
+Name: Series (all rows)
+Nodes:
+  - Id: Path
+    Type: FilePath
+    Inputs: []
+    EditOnOpen: true
+    Position: [-530, 0]
+    Settings: {Path: '', FileFilter: 'Series (*.series)'}
+  - Id: Reader
+    Type: Reader
+    Inputs: [Path]
+    Position: [0, 0]
+    Settings: {Reader: IVESeries}
+  - Id: Filter
+    Type: Filter
+    EditOnOpen: true
+    EditOnRerun: true
+    Inputs: [Reader]
+    Position: [530, 0]
+    Settings:
+      Expression: 'x >= 0'
+      Preset: Positive
+      Presets:
+        - {Name: Positive, Expression: 'x >= 0', Parameters: {}}
+        - {Name: All rows, Expression: '1', Parameters: {}}
+        - {Name: By series, Expression: 'series_id == ${id}', Parameters: {id: 1}}
+  - Id: Extract
+    Type: Extract
+    Inputs: [Filter]
+    Position: [1060, 0]
+    Settings:
+      Columns:
+        - {Name: series_id, Expression: series_id}
+        - {Name: x, Expression: x}
+        - {Name: y, Expression: y}
+        - {Name: z, Expression: z}
+        - {Name: tip, Expression: 'z + 1'}
+  - Id: Draw
+    Type: Draw
+    Inputs: [Extract]
+    Position: [1590, 0]
+    Settings:
+      Version: 1
+      Shape: 6
+      Layer: 2
+      PageLayer: -1
+      Position: [x, y, z]
+      End: [x, y, tip]
+      Radius: '1'

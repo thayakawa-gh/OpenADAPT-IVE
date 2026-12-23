@@ -1,0 +1,47 @@
+# FilePath → Reader DLL → Draw → Scene。本体は入力形式を解釈しない。
+Version: 1
+Nodes:
+  - Id: input
+    Type: FilePath
+    EditOnOpen: true
+    Inputs: []
+    Position: [0, 0]
+    Settings: {Path: ''}
+  - Id: reader
+    Type: Reader
+    Inputs: [input]
+    Position: [540, 0]
+    Settings: {Reader: IVEFixture}
+  - Id: volume
+    Type: Draw
+    Inputs: [reader]
+    Position: [1080, 0]
+    ReferenceInputs: [reader]
+    ValueCalculations:
+      - {Name: width, Source: reader, Expression: width}
+      - {Name: height, Source: reader, Expression: height}
+      - {Name: slices, Source: reader, Expression: slices}
+      - {Name: spacing_x, Source: reader, Expression: spacing_x}
+      - {Name: spacing_y, Source: reader, Expression: spacing_y}
+      - {Name: spacing_z, Source: reader, Expression: spacing_z}
+      - {Name: origin_x, Source: reader, Expression: origin_x}
+      - {Name: origin_y, Source: reader, Expression: origin_y}
+      - {Name: origin_z, Source: reader, Expression: origin_z}
+    Settings:
+      Version: 1
+      Shape: 9
+      Layer: 2
+      PageLayer: -1
+      Position: ['pos(2)', y_index, z_index]
+      ColorMode: 0
+      Color: ['1 - intensity / intensity_max', '1 - intensity / intensity_max', '1 - intensity / intensity_max']
+      Alpha: '1 - intensity / intensity_max'
+      VolumeDimensions: [{ValueRef: width}, {ValueRef: height}, {ValueRef: slices}]
+      VolumeSpacing: [{ValueRef: spacing_x}, {ValueRef: spacing_y}, {ValueRef: spacing_z}]
+      VolumeOrigin: [{ValueRef: origin_x}, {ValueRef: origin_y}, {ValueRef: origin_z}]
+      Properties: {Opacity: 0.25, Lighting: false}
+  - Id: scene
+    Type: Scene
+    Inputs: [volume]
+    Position: [1620, 0]
+    Settings: {}

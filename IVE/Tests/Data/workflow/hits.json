@@ -1,0 +1,18 @@
+{
+  "events": [
+    {
+      "event_id": 101,
+      "points": [
+        { "channel_id": 7, "x": 1.5, "charge": 12 },
+        { "channel_id": 8, "x": -0.5, "charge": 4 }
+      ]
+    },
+    { "event_id": 102, "points": [] },
+    {
+      "event_id": 103,
+      "points": [
+        { "channel_id": 8, "x": 0.5, "charge": 9 }
+      ]
+    }
+  ]
+}

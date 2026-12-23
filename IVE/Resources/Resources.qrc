@@ -1,0 +1,48 @@
+<RCC>
+  <qresource prefix="/icons">
+    <file alias="visible.svg">Icons/visible.svg</file>
+    <file alias="invisible.svg">Icons/invisible.svg</file>
+    <file alias="show_plot.svg">Icons/show_plot.svg</file>
+    <file alias="open.svg">Icons/open.svg</file>
+    <file alias="save.svg">Icons/save.svg</file>
+    <file alias="filter.svg">Icons/filter.svg</file>
+    <file alias="finder.svg">Icons/finder.svg</file>
+    <file alias="remove.svg">Icons/remove.svg</file>
+    <file alias="remove_picked.svg">Icons/remove_picked.svg</file>
+    <file alias="left.svg">Icons/left.svg</file>
+    <file alias="right.svg">Icons/right.svg</file>
+    <file alias="auto_focus.svg">Icons/auto_focus.svg</file>
+    <file alias="lighting.svg">Icons/lighting.svg</file>
+    <file alias="anchor.svg">Icons/anchor.svg</file>
+    <file alias="axis.svg">Icons/axis.svg</file>
+    <file alias="perspective.svg">Icons/perspective.svg</file>
+    <file alias="record.svg">Icons/record.svg</file>
+    <file alias="now_on_recording.svg">Icons/now_on_recording.svg</file>
+    <file alias="export.svg">Icons/export.svg</file>
+    <file alias="fit.svg">Icons/fit.svg</file>
+    <file alias="workflow.svg">Icons/workflow.svg</file>
+  </qresource>
+  <qresource prefix="/icons-dark">
+    <file alias="visible.svg">IconsDark/visible.svg</file>
+    <file alias="invisible.svg">IconsDark/invisible.svg</file>
+    <file alias="show_plot.svg">IconsDark/show_plot.svg</file>
+    <file alias="open.svg">IconsDark/open.svg</file>
+    <file alias="save.svg">IconsDark/save.svg</file>
+    <file alias="filter.svg">IconsDark/filter.svg</file>
+    <file alias="finder.svg">IconsDark/finder.svg</file>
+    <file alias="remove.svg">IconsDark/remove.svg</file>
+    <file alias="remove_picked.svg">IconsDark/remove_picked.svg</file>
+    <file alias="left.svg">IconsDark/left.svg</file>
+    <file alias="right.svg">IconsDark/right.svg</file>
+    <file alias="auto_focus.svg">IconsDark/auto_focus.svg</file>
+    <file alias="lighting.svg">IconsDark/lighting.svg</file>
+    <file alias="anchor.svg">IconsDark/anchor.svg</file>
+    <file alias="axis.svg">IconsDark/axis.svg</file>
+    <file alias="perspective.svg">IconsDark/perspective.svg</file>
+    <file alias="record.svg">IconsDark/record.svg</file>
+    <file alias="now_on_recording.svg">IconsDark/now_on_recording.svg</file>
+    <file alias="export.svg">IconsDark/export.svg</file>
+    <file alias="fit.svg">IconsDark/fit.svg</file>
+    <file alias="workflow.svg">IconsDark/workflow.svg</file>
+  </qresource>
+</RCC>

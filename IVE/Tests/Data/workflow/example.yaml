@@ -1,0 +1,73 @@
+Version: 1
+Nodes:
+  - Id: hits
+    Type: Reader
+    Inputs: []
+    Position: [0, 0]
+    Settings: {Reader: IVEFixture, Path: hits.json}
+  - Id: channels
+    Type: Reader
+    Inputs: []
+    Position: [0, 320]
+    Settings: {Reader: IVEFixture, Path: channels.json}
+  - Id: alignment
+    Type: Reader
+    Inputs: []
+    Position: [0, 640]
+    Settings: {Reader: IVEFixture, Path: alignment.json}
+  - Id: geometry_join
+    Type: Join
+    Inputs: [hits, channels, alignment]
+    Position: [540, 160]
+    Settings:
+      Rules:
+        - {LeftLayer: 1, LeftKey: points_channel_id, RightLayer: 0, RightKey: points_channel_id}
+        - {LeftLayer: 0, LeftKey: points_module_id, RightLayer: 0, RightKey: modules_module_id}
+  - Id: charge_cut
+    Type: Filter
+    EditOnRerun: true
+    Inputs: [geometry_join]
+    Position: [1080, 160]
+    Settings:
+      Preset: Standard
+      Expression: 'r0:points_charge >= ${threshold}'
+      Parameters: {threshold: 8}
+      Presets:
+        - {Name: Standard, Expression: 'r0:points_charge >= ${threshold}', Parameters: {threshold: 8}}
+        - {Name: High charge, Expression: 'r0:points_charge >= ${threshold}', Parameters: {threshold: 10}}
+  - Id: corrected_hits
+    Type: Extract
+    Inputs: [charge_cut]
+    Position: [1620, 160]
+    Settings:
+      Columns:
+        - {Name: event_id, Expression: 'r0:events_event_id'}
+        - {Name: x, Expression: 'r0:points_x + r1:points_x + r2:modules_dx'}
+        - {Name: charge, Expression: 'r0:points_charge'}
+  - Id: draw_hits
+    Type: Draw
+    Inputs: [corrected_hits]
+    Position: [2160, 150]
+    Settings: {Version: 1, Shape: 0, Layer: 1, PageLayer: 0, EventField: event_id, Position: [x, '0', '0']}
+  - Id: event_display
+    Type: Scene
+    Inputs: [draw_hits, raw_hits]
+    Position: [2700, 80]
+    Settings: {}
+  - Id: raw_hits
+    Type: Draw
+    Inputs: [hits]
+    Position: [2160, -340]
+    Settings:
+      Version: 1
+      Shape: 0
+      Layer: 1
+      PageLayer: 0
+      EventField: events_event_id
+      Position: [points_x, '0', '0']
+      Color: ['1', '0.6', '0.2']
+  - Id: save_hits
+    Type: Save
+    Inputs: [corrected_hits]
+    Position: [2160, 640]
+    Settings: {Path: corrected_hits.json}

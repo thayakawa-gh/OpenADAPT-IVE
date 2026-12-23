@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 空白を含む別の場所に展開し、テスト用クライアント以外からは開発環境を参照しない。
+client=$(command -v python)
+directory="$RUNNER_TEMP/Relocated app"
+mkdir -p "$directory"
+ditto -x -k "$RUNNER_TEMP/candidate.zip" "$directory"
+app="$directory/ADAPT-IVE.app"
+contents="$app/Contents"
+bin="$contents/MacOS"
+sample="$contents/Resources/SDK/Reader/examples/reader-plugin"
+arch=$(uname -m)
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+unset DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH PYTHONHOME PYTHONPATH
+
+codesign --verify --deep --strict --verbose=2 "$app"
+
+# GUIを開くだけでは使用されないプラグインも含め、ビルド環境の絶対パスを検出する。
+while IFS= read -r -d '' file
+do
+    if [[ "$(file -b "$file")" != *Mach-O* ]]; then
+        continue
+    fi
+    lipo "$file" -verify_arch "$arch"
+    otool -arch "$arch" -L "$file" | sed '1d' | awk '
+        $1 !~ /^(@rpath\/|@loader_path\/|@executable_path\/|\/usr\/lib\/|\/System\/Library\/)/ {
+            print "Unexpected dependency:", $0
+            failed=1
+        }
+        END {exit failed}
+    '
+done < <(find "$contents" -type f -print0)
+
+# 同梱したヘッダとサンプルだけで外部Readerを作って読み込む。
+# アプリとは別にアドホック署名したプラグインを読み込めることを確認する。
+reader="$directory/libExampleIVEReader.dylib"
+clang++ -std=c++20 -dynamiclib -I"$contents/Resources/SDK/Reader/include" "$sample/Reader.cpp" -o "$reader"
+codesign --force --sign - "$reader"
+IVE_USER_DATA_DIR="$directory/Smoke" "$bin/ADAPT-IVE" --smoke-test
+"$bin/ADAPT-IVE-ReaderCheck" "$reader" "$sample/points.xyz" --bpos 1
+"$client" IVE/Tests/InstalledMCPTest.py "$bin/ADAPT-IVE-MCP" "$reader"
+
+# テストで.app内に設定やデータが書き込まれていないことを再確認し、検証したZIPをそのまま公開候補にする。
+codesign --verify --deep --strict "$app"
+version=$(plutil -extract CFBundleLongVersionString raw "$contents/Info.plist")
+package="ADAPT-IVE-$version-macOS-$arch"
+mv "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$package.zip"
+echo "package=$package" >> "$GITHUB_OUTPUT"
+echo "$package.zip verified on $(sw_vers -productVersion)" >> "$GITHUB_STEP_SUMMARY"
+
+# 展開前にダウンロードしたZIPを照合できるよう、検証済みのファイルのハッシュを記録する。
+(cd "$RUNNER_TEMP" && shasum -a 256 "$package.zip") >> "$GITHUB_STEP_SUMMARY"

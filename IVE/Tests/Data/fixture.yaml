@@ -1,0 +1,17 @@
+Version: 1
+Id: json
+Name: JSON
+Nodes:
+  - Id: Path
+    Type: FilePath
+    Inputs: []
+    EditOnOpen: true
+    Position: [-530, 0]
+    Settings:
+      Path: ''
+      FileFilter: 'JSON (*.json);;All files (*)'
+  - Id: Reader
+    Type: Reader
+    Inputs: [Path]
+    Position: [0, 0]
+    Settings: {Reader: IVEFixture}
