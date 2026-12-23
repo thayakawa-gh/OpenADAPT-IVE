@@ -9,7 +9,7 @@ set(IVE_APP_COPYRIGHT "Copyright © 2017–2026 T.Hayakawa")
 
 # 公開先が決まった項目だけHelpに表示する。利用者が指定したURLは引き続き優先する。
 set(IVE_WIKI_URL "" CACHE STRING "Documentation URL for the Help menu")
-set(IVE_ISSUES_URL "" CACHE STRING "Issue tracker URL for the Help menu")
+set(IVE_ISSUES_URL "https://github.com/thayakawa-gh/OpenADAPT-IVE/issues" CACHE STRING "Issue tracker URL for the Help menu")
 
 project(${PACKAGE_NAME}Package)
 
