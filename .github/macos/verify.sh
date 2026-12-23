@@ -37,7 +37,29 @@ done < <(find "$contents" -type f -print0)
 reader="$directory/libExampleIVEReader.dylib"
 clang++ -std=c++20 -dynamiclib -I"$contents/Resources/SDK/Reader/include" "$sample/Reader.cpp" -o "$reader"
 codesign --force --sign - "$reader"
-IVE_USER_DATA_DIR="$directory/Smoke" "$bin/ADAPT-IVE" --smoke-test
+
+# 起動中に停止した場合も、ジョブ全体のタイムアウト前にどこで待っているかを記録する。
+echo "Starting ADAPT-IVE on $arch, macOS $(sw_vers -productVersion)"
+IVE_USER_DATA_DIR="$directory/Smoke" QT_LOGGING_RULES="qt.qpa.gl=true" "$bin/ADAPT-IVE" --smoke-test &
+pid=$!
+for ((i = 0; i < 120; ++i))
+do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+done
+if kill -0 "$pid" 2>/dev/null; then
+    echo "::error::ADAPT-IVE did not finish the startup smoke test within 120 seconds."
+    # 実行中のアプリだけを調べる。バイナリ一覧や環境情報は公開ログに出さない。
+    trace="$RUNNER_TEMP/ive-startup.txt"
+    if sample "$pid" 2 10 -file "$trace"; then
+        awk '/^Call graph:/ {show=1} /^Total number in stack|^Binary Images:/ {exit} show && ++n <= 150' "$trace"
+    fi
+    kill "$pid" 2>/dev/null || true
+    exit 1
+fi
+wait "$pid"
+
+echo "Checking the SDK reader"
 "$bin/ADAPT-IVE-ReaderCheck" "$reader" "$sample/points.xyz" --bpos 1
 "$client" IVE/Tests/InstalledMCPTest.py "$bin/ADAPT-IVE-MCP" "$reader"
 
