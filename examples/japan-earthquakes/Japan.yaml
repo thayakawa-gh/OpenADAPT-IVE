@@ -1,0 +1,101 @@
+Version: 1
+Id: japan_earthquakes
+Name: Earthquakes around Japan (2010-2024)
+Nodes:
+  - Id: Data
+    Type: FilePath
+    Inputs: []
+    Position: [0, 150]
+    Settings: {Path: Japan.tsv, FileFilter: 'Japan earthquakes (*.tsv)'}
+  - Id: Japan
+    Type: Reader
+    Inputs: [Data]
+    Position: [530, 150]
+    Settings: {Reader: JapanEarthquakes}
+  - Id: CoastData
+    Type: FilePath
+    Inputs: []
+    Position: [0, 900]
+    Settings: {Path: JapanCoastline.tsv, FileFilter: 'Coastline (*.tsv)'}
+  - Id: Coast
+    Type: Reader
+    Inputs: [CoastData]
+    Position: [530, 900]
+    Settings: {Reader: JapanEarthquakes}
+  - Id: Select
+    Type: Filter
+    Inputs: [Japan]
+    EditOnRerun: true
+    Position: [1060, 0]
+    Settings:
+      Expression: 'magnitude >= ${min_mag}'
+      Parameters: {min_mag: 4.5}
+      Preset: All events
+      Presets:
+        - {Name: All events, Expression: 'magnitude >= ${min_mag}', Parameters: {min_mag: 4.5}}
+        - {Name: Large earthquakes, Expression: 'magnitude >= ${min_mag}', Parameters: {min_mag: 6}}
+        - {Name: Deep earthquakes, Expression: 'depth_km >= ${min_km}', Parameters: {min_km: 100}}
+        - {Name: By year, Expression: 'year == ${target_year}', Parameters: {target_year: 2011}}
+        - Name: Across Tohoku
+          Expression: 'latitude >= ${south} && latitude <= ${north} && longitude >= 137 && longitude <= 145'
+          Parameters: {south: 36, north: 41}
+  - Id: Symbols
+    Type: Extract
+    Inputs: [Select]
+    Position: [1590, 0]
+    Settings:
+      Columns:
+        - {Name: x, Expression: x}
+        - {Name: y, Expression: y}
+        - {Name: z, Expression: z}
+        # 球の直径は視認用。規模の大きな地震を密集域でも見分けられるようにする。
+        - {Name: diameter, Expression: '12.0 + 5.0 * (magnitude - 4.5) * (magnitude - 4.5)'}
+        # HSVの色相は1周が1。浅い地震を暖色、深い地震を寒色で表す。
+        - {Name: hue, Expression: '0.76 * depth_km / (depth_km + 120.0)'}
+        - {Name: utc, Expression: utc}
+        - {Name: magnitude, Expression: magnitude}
+        - {Name: mag_type, Expression: mag_type}
+        - {Name: depth_km, Expression: depth_km}
+        - {Name: latitude, Expression: latitude}
+        - {Name: longitude, Expression: longitude}
+        - {Name: event_id, Expression: event_id}
+  - Id: Hypocenters
+    Type: Draw
+    Inputs: [Symbols]
+    Position: [2120, 0]
+    Settings:
+      Version: 1
+      Shape: 0
+      Layer: 0
+      # alpha0のGPUインスタンシングでは球の頂点の間をPickできないため、通常描画を使う。
+      Gpu: false
+      Position: [x, y, z]
+      Scale: [diameter, diameter, diameter]
+      ColorMode: 1
+      Color: [hue, '0.8', '1']
+      Properties: {Ambient: 0.4, Diffuse: 0.6}
+      Description: 'Sphere size = magnitude. Depth increases from red through yellow and green to blue.'
+      Information: [utc, magnitude, mag_type, depth_km, latitude, longitude, event_id]
+      InformationFormat: |-
+        {0}
+        M {1} ({2})   Depth {3} km
+        {4} N   {5} E
+        USGS {6}
+  - Id: Coastline
+    Type: Draw
+    Inputs: [Coast]
+    Position: [2120, 900]
+    Settings:
+      Version: 1
+      Shape: 5
+      Layer: 0
+      Position: [x, y, z]
+      End: [end_x, end_y, end_z]
+      Color: ['0.72', '0.82', '0.92']
+      Properties: {LineWidth: 4.0, Pickable: false, Lighting: false}
+  - Id: JapanView
+    Type: Scene
+    # 実行直後に選択される最後のActorを震源にしておく。
+    Inputs: [Coastline, Hypocenters]
+    Position: [2690, 350]
+    Settings: {}
