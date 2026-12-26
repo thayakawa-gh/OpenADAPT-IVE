@@ -10,6 +10,13 @@ cmake --build "$temp/reader" --target ExampleIVEReader
 $reader = "$temp/reader/ExampleIVEReader.dll"
 cmake "-Ddirectory=$bin/licenses" "-Dqt_version=$env:QT_VERSION" -Dwith_mcp=ON -P IVE/Tests/CheckLicenses.cmake
 
+# 展開した配布SDKを使って3つのデモをまとめて構築する。本体のZIPには追加しない。
+cmake -S examples -B "$temp/demo-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_SCAN_FOR_MODULES=OFF `
+    "-DIVE_PLUGIN_SDK=$bin/SDK/Reader/include" "-DCMAKE_INSTALL_PREFIX=$temp/demos"
+cmake --build "$temp/demo-build" --parallel 3
+cmake --install "$temp/demo-build"
+tar.exe -a -cf "$temp/demos.zip" -C "$temp/demos" plugins workflows calculations ReaderLicense.txt
+
 # 検証専用のPythonを除いて、開発ツールや外部のQtを参照しない。
 $client = (Get-Command python.exe).Source
 $env:PATH = "$env:SystemRoot\System32"
@@ -26,6 +33,7 @@ if ($startup -notmatch 'IVE startup smoke test passed') {
     throw "ADAPT-IVE failed to start: $startup"
 }
 & "$bin/ADAPT-IVE-ReaderCheck.exe" $reader "$sample/points.xyz" --bpos 1
+& $client IVE/Tests/InstalledDemosTest.py $bin "$temp/demos.zip"
 & $client IVE/Tests/InstalledMCPTest.py "$bin/ADAPT-IVE-MCP/ADAPT-IVE-MCP.exe" $reader
 
 # 展開して検証したZIPをそのまま成果物にし、バージョンは本体のCMake設定から取得する。
@@ -36,6 +44,12 @@ Copy-Item -LiteralPath "$temp/candidate.zip" -Destination "$temp/$package.zip" -
 "package=$package" >> $env:GITHUB_OUTPUT
 $hash = (Get-FileHash -LiteralPath "$temp/$package.zip" -Algorithm SHA256).Hash
 "$package.zip verified, SHA256: $hash" >> $env:GITHUB_STEP_SUMMARY
+$demos = "ADAPT-IVE-Demos-$version-Windows-x64"
+Move-Item -LiteralPath "$temp/demos.zip" -Destination "$temp/$demos.zip" -Force
+"demos=$demos" >> $env:GITHUB_OUTPUT
+$hash = (Get-FileHash -LiteralPath "$temp/$demos.zip" -Algorithm SHA256).Hash
+"$demos.zip verified, SHA256: $hash" >> $env:GITHUB_STEP_SUMMARY
+
 "Qt $env:QT_VERSION (LGPLv3) corresponding source" >> $env:GITHUB_STEP_SUMMARY
 Get-Content "$bin/licenses/Qt.txt" | Where-Object { $_ -match '^https://download.qt.io/.*/submodules/' } |
     ForEach-Object { "- $_" >> $env:GITHUB_STEP_SUMMARY }

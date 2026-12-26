@@ -16,6 +16,22 @@ arch=$(uname -m)
 cmake "-Ddirectory=$contents/Resources/licenses" "-Dqt_version=$QT_VERSION" -Dwith_mcp=ON \
     -P IVE/Tests/CheckLicenses.cmake
 
+# 展開した配布SDKを使い、検証中の.appと同じCPU向けにデモを構築する。
+demos="$RUNNER_TEMP/demos"
+cmake -S examples -B "$RUNNER_TEMP/demo-build" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+    -DIVE_PLUGIN_SDK="$contents/Resources/SDK/Reader/include" -DCMAKE_INSTALL_PREFIX="$demos"
+cmake --build "$RUNNER_TEMP/demo-build" --parallel 3
+cmake --install "$RUNNER_TEMP/demo-build"
+
+# .appの外に配置するReaderは個別に署名する。署名の検証はZIPを展開した後に行う。
+for library in "$demos/plugins/readers/"*.dylib
+do
+    lipo "$library" -verify_arch "$arch"
+    codesign --force --sign - "$library"
+done
+ditto -c -k --norsrc "$demos" "$RUNNER_TEMP/demos.zip"
+
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 unset DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH PYTHONHOME PYTHONPATH
 
@@ -71,6 +87,7 @@ wait "$pid"
 
 echo "Checking the SDK reader"
 "$bin/ADAPT-IVE-ReaderCheck" "$reader" "$sample/points.xyz" --bpos 1
+"$client" IVE/Tests/InstalledDemosTest.py "$bin" "$RUNNER_TEMP/demos.zip"
 "$client" IVE/Tests/InstalledMCPTest.py "$bin/ADAPT-IVE-MCP" "$reader"
 
 # テストで.app内に設定やデータが書き込まれていないことを再確認し、検証したZIPをそのまま公開候補にする。
@@ -79,10 +96,13 @@ version=$(plutil -extract CFBundleLongVersionString raw "$contents/Info.plist")
 package="ADAPT-IVE-$version-macOS-$arch"
 mv "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$package.zip"
 echo "package=$package" >> "$GITHUB_OUTPUT"
+demo_package="ADAPT-IVE-Demos-$version-macOS-$arch"
+mv "$RUNNER_TEMP/demos.zip" "$RUNNER_TEMP/$demo_package.zip"
+echo "demos=$demo_package" >> "$GITHUB_OUTPUT"
 echo "$package.zip verified on $(sw_vers -productVersion)" >> "$GITHUB_STEP_SUMMARY"
 
 # 展開前にダウンロードしたZIPを照合できるよう、検証済みのファイルのハッシュを記録する。
-(cd "$RUNNER_TEMP" && shasum -a 256 "$package.zip") >> "$GITHUB_STEP_SUMMARY"
+(cd "$RUNNER_TEMP" && shasum -a 256 "$package.zip" "$demo_package.zip") >> "$GITHUB_STEP_SUMMARY"
 
 # 成果物のダウンロード時にも、同梱したQtと同じ版のソース取得先を案内する。
 {
