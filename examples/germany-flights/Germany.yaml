@@ -1,0 +1,154 @@
+Version: 1
+Id: germany_flights
+Name: Domestic flights in Germany (2025-10-08)
+# ADSB.lol (ODbL 1.0), OurAirports, Natural Earth. See Germany.tsv for sources and selection.
+Nodes:
+  - Id: Data
+    Type: FilePath
+    Inputs: []
+    Position: [0, 610]
+    Settings: {Path: Germany.tsv, FileFilter: 'Germany flights (*.tsv)'}
+  - Id: Germany
+    Type: Reader
+    Inputs: [Data]
+    Position: [530, 610]
+    Settings: {Reader: GermanyFlights, Outputs: [flights, timeline, clock, airports, border]}
+  - Id: SelectFlights
+    Type: Filter
+    Inputs: [Germany]
+    EditOnRerun: true
+    Position: [1060, 0]
+    Settings:
+      Expression: 'flight_id > 0'
+      Preset: All flights
+      Presets:
+        - {Name: All flights, Expression: 'flight_id > 0'}
+        - {Name: From Munich, Expression: 'origin == "MUC"'}
+        - {Name: From Frankfurt, Expression: 'origin == "FRA"'}
+        - {Name: From Berlin, Expression: 'origin == "BER"'}
+        - {Name: To Munich, Expression: 'destination == "MUC"'}
+        - {Name: Long flights, Expression: 'duration_min >= ${minutes}', Parameters: {minutes: 60}}
+  - Id: Selected
+    Type: Extract
+    Inputs: [SelectFlights]
+    Position: [1600, 0]
+    Settings:
+      AllFields: true
+      Columns: []
+  - Id: Routes
+    Type: Draw
+    Inputs: [Selected]
+    Position: [3780, 0]
+    Settings:
+      Version: 1
+      Shape: 5
+      Layer: 1
+      Position: [x, y, z]
+      End: [end_x, end_y, end_z]
+      Color: ['0.07', '0.28', '0.42']
+      Properties: {Lighting: false}
+      Description: 'Observed tracks, with altitude exaggerated 4x. Select flights by origin or destination in SelectFlights.'
+      Information: [callsign, origin, destination, start_utc, end_utc]
+      InformationFormat: |-
+        {0}   {1} to {2}
+        Track from {3} to {4} UTC
+  - Id: AtMinute
+    Type: Join
+    Inputs: [Germany, Selected]
+    InputPorts: [1, 0]
+    Position: [2140, 610]
+    Settings:
+      # 時刻ごとの機体に選択済みの便を対応させる。経路と矢印で同じ選択条件を共有する。
+      Rules:
+        - {LeftLayer: 1, LeftKey: flight_id, RightLayer: 0, RightKey: flight_id}
+  - Id: InSelection
+    Type: Filter
+    Inputs: [AtMinute]
+    Position: [2680, 610]
+    Settings: {Expression: 'tryjoin(1)'}
+  - Id: Directions
+    Type: Extract
+    Inputs: [InSelection]
+    Position: [3220, 610]
+    Settings:
+      Columns:
+        - {Name: utc, Expression: 'r0:utc'}
+        - {Name: minute, Expression: 'r0:minute'}
+        - {Name: flight_id, Expression: 'r0:flight_id'}
+        - {Name: callsign, Expression: 'r1:callsign'}
+        - {Name: origin, Expression: 'r1:origin'}
+        - {Name: destination, Expression: 'r1:destination'}
+        - {Name: x, Expression: 'r0:x'}
+        - {Name: y, Expression: 'r0:y'}
+        - {Name: z, Expression: 'r0:z'}
+        # alpha0のDirectionはY軸が基準だが矢印の長軸はX軸。
+        # ZXZ回転の右端でX軸をY軸に合わせ、仰角、水平方位の順に回す。角度は度で渡す。
+        - {Name: azimuth, Expression: 'atan2(r0:dy, r0:dx) * 57.29577951308232 - 90.0'}
+        - {Name: elevation, Expression: 'atan2(r0:dz, sqrt(r0:dx * r0:dx + r0:dy * r0:dy)) * 57.29577951308232'}
+  - Id: Aircraft
+    Type: Draw
+    Inputs: [Directions]
+    Position: [3780, 610]
+    Settings:
+      Version: 1
+      Shape: 2
+      Gpu: false
+      Layer: 1
+      PageLayer: 0
+      EventField: utc
+      Position: [x, y, z]
+      RotationMode: 2
+      Direction: [azimuth, elevation, '90']
+      Scale: ['32', '76', '76']
+      Color: ['1', '0.73', '0.08']
+      Properties: {Lighting: false}
+      Description: 'One minute per page, starting at 07:00 UTC. After 23:59 the view returns to 00:00 on the same day. Positions interpolated from ADSB.lol traces (ODbL 1.0).'
+      Information: [utc, callsign, origin, destination]
+      InformationFormat: |-
+        {0} UTC   {1}
+        {2} to {3}
+  - Id: Clock
+    Type: Draw
+    Inputs: [Germany]
+    InputPorts: [2]
+    Position: [3780, 1240]
+    Settings:
+      Version: 1
+      Shape: 8
+      Layer: 1
+      PageLayer: 0
+      EventField: utc
+      Position: [x, y, '0']
+      Label: caption
+      Properties: {Pickable: false, FontSize: 13, Justification: 1, Bold: true, Color: [1, 0.78, 0.24], DepthBuffer: false}
+  - Id: Airports
+    Type: Draw
+    Inputs: [Germany]
+    InputPorts: [3]
+    Position: [3780, 1820]
+    Settings:
+      Version: 1
+      Shape: 8
+      Layer: 0
+      Position: [x, y, '0']
+      Label: iata
+      Properties: {Pickable: false, FontSize: 8, Bold: true, Shadow: true, Color: [0.89, 0.95, 1], DepthBuffer: false}
+  - Id: Border
+    Type: Draw
+    Inputs: [Germany]
+    InputPorts: [4]
+    Position: [3780, 2390]
+    Settings:
+      Version: 1
+      Shape: 5
+      Layer: 0
+      Position: [x, y, '0']
+      End: [end_x, end_y, '0']
+      Color: ['0.63', '0.75', '0.84']
+      Properties: {LineWidth: 2.0, Pickable: false, Lighting: false, CellLocator: false}
+  - Id: GermanyView
+    Type: Scene
+    # Clockで空の時刻を含む一日分の順序を決め、最後のAircraftを初期選択する。
+    Inputs: [Border, Routes, Airports, Clock, Aircraft]
+    Position: [4350, 1040]
+    Settings: {}
