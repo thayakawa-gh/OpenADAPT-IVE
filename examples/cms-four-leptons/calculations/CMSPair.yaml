@@ -1,0 +1,20 @@
+Version: 1
+Id: cms_dilepton_mass
+Name: CMS - Dilepton mass
+Mode: 2
+Selection:
+  Objects:
+    - {Workflow: cms_four_leptons, Draw: Leptons}
+    - {Workflow: cms_four_leptons, Draw: Leptons}
+# 選択した線分の親から各粒子の四元運動量を取得する。同じ飛跡の別区間はペアにしない。
+Definitions:
+  mass2: 'square(r0:energy + r1:energy) - square(r0:px + r1:px) - square(r0:py + r1:py) - square(r0:pz + r1:pz)'
+Expressions:
+  - 'r0:caption'
+  - 'r1:caption'
+  - 'if_(r0:event != r1:event || r0:number == r1:number, "Select two different leptons in one event", "m(ll) = " + tostr(sqrt(${mass2})) + " GeV")'
+Actions:
+  - Kind: text
+    Console: true
+    Clipboard: false
+    Format: '{0}  +  {1}    {2}'

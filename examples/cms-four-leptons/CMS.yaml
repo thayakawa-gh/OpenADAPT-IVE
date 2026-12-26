@@ -1,0 +1,192 @@
+Version: 1
+Id: cms_four_leptons
+Name: CMS - Four-lepton Higgs candidates (2011-2012)
+# CMS Open Data, McCauley (2014), CC0 1.0. https://doi.org/10.7483/OPENDATA.CMS.N9MJ.QEEC
+Nodes:
+  - Id: Data
+    Type: FilePath
+    Inputs: []
+    Position: [0, 1050]
+    Settings: {Path: CMS.tsv, FileFilter: 'CMS four-lepton events (*.tsv)'}
+  - Id: CMS
+    Type: Reader
+    Inputs: [Data]
+    Position: [530, 1050]
+    Settings: {Reader: CMSFourLeptons, Outputs: [leptons, tracks, towers, guide]}
+  - Id: FourMomentum
+    Type: Extract
+    Inputs: [CMS]
+    Position: [1610, 180]
+    Settings:
+      AllFields: true
+      Columns:
+        # c=1。1層の4粒子を集計して0層の不変質量を得る。公開CSVのreference_massとは独立に計算する。
+        - {Name: mass_4l, Expression: 'sqrt(square(sum(energy)) - square(sum(px)) - square(sum(py)) - square(sum(pz)))'}
+        - {Name: red, Expression: 'if_(species == "mu", 1.0, 0.17)'}
+        - {Name: green, Expression: 'if_(species == "mu", 0.24, 1.0)'}
+        - {Name: blue, Expression: 'if_(species == "mu", 0.38, 0.66)'}
+  - Id: Leptons
+    Type: Draw
+    Inputs: [FourMomentum]
+    Position: [2170, 0]
+    Settings:
+      Version: 1
+      Shape: 6
+      Layer: 2
+      PageLayer: 0
+      EventField: event
+      Position: [x, y, z]
+      End: [end_x, end_y, end_z]
+      Radius: '0.019'
+      Color: [red, green, blue]
+      Properties: {NumberOfSides: 12, Lighting: false}
+      Description: 'CMS Open Data. Pink = muons, green = electrons or positrons. Labels show charge and pT in GeV. Tracker coordinates in metres. One candidate per page.'
+      Information: [run, event, caption, eta, phi, mass_4l]
+      InformationFormat: |-
+        Run {0}   Event {1}
+        {2} GeV (pT)   eta {3}   phi {4}
+        Four-lepton mass {5} GeV
+  - Id: ParticleLabels
+    Type: Draw
+    Inputs: [FourMomentum]
+    Position: [2170, 610]
+    Settings:
+      Version: 1
+      Shape: 8
+      Layer: 1
+      PageLayer: 0
+      EventField: event
+      Position: [label_x, label_y, label_z]
+      Label: caption
+      Priority: pt
+      Properties: {Pickable: false, FontSize: 8, Bold: true, Shadow: true, Color: [1, 1, 1], DepthBuffer: false}
+  # 4粒子に共通の質量を1事象につき一度だけ表示する。
+  - Id: FirstLepton
+    Type: Filter
+    Inputs: [FourMomentum]
+    Position: [2170, 1160]
+    Settings: {Expression: 'number == 1'}
+  - Id: MassPerEvent
+    Type: Extract
+    Inputs: [FirstLepton]
+    Position: [2730, 1160]
+    Settings:
+      Columns:
+        - {Name: event, Expression: event}
+        - {Name: mass_4l, Expression: mass_4l}
+        - {Name: number, Expression: number}
+  - Id: InvariantMass
+    Type: Draw
+    Inputs: [MassPerEvent]
+    Position: [3290, 1160]
+    Settings:
+      Version: 1
+      Shape: 8
+      Layer: 1
+      PageLayer: 0
+      EventField: event
+      Position: ['0', '2.0', '0']
+      Label: mass_4l
+      LabelFormat: 'CMS    m(4l) = {:.2f} GeV'
+      Properties: {Pickable: false, FontSize: 13, Justification: 1, Bold: true, Color: [1, 0.8, 0.36], DepthBuffer: false}
+  - Id: TrackCut
+    Type: Filter
+    Inputs: [CMS]
+    InputPorts: [1]
+    Position: [1070, 1680]
+    EditOnRerun: true
+    Settings:
+      Expression: 'pt >= ${min_pt}'
+      Parameters: {min_pt: 0.5}
+      Preset: Tracks above 0.5 GeV
+      Presets:
+        - {Name: All tracks, Expression: 'pt >= ${min_pt}', Parameters: {min_pt: 0}}
+        - {Name: Tracks above 0.5 GeV, Expression: 'pt >= ${min_pt}', Parameters: {min_pt: 0.5}}
+        - {Name: Tracks above 2 GeV, Expression: 'pt >= ${min_pt}', Parameters: {min_pt: 2}}
+        - {Name: Tracks above 5 GeV, Expression: 'pt >= ${min_pt}', Parameters: {min_pt: 5}}
+  - Id: TrackSegments
+    Type: Extract
+    Inputs: [TrackCut]
+    Position: [1610, 1680]
+    Settings: {AllFields: true, Columns: []}
+  - Id: Tracker
+    Type: Draw
+    Inputs: [TrackSegments]
+    Position: [2170, 1680]
+    Settings:
+      Version: 1
+      Shape: 5
+      Layer: 2
+      PageLayer: 0
+      EventField: event
+      Position: [x, y, z]
+      End: [end_x, end_y, end_z]
+      Color: ['0.18', '0.53', '0.8']
+      Properties: {Lighting: false, LineWidth: 1.4, Opacity: 0.48}
+      Description: 'Inclusive reconstructed tracks, including possible overlap with the highlighted candidates. Change the pT cut to hide soft tracks.'
+      Information: [track, pt, charge, eta, phi]
+      InformationFormat: |-
+        Track {0}   pT {1} GeV
+        Charge {2}   eta {3}   phi {4}
+  - Id: TowerCut
+    Type: Filter
+    Inputs: [CMS]
+    InputPorts: [2]
+    Position: [1070, 2350]
+    Settings:
+      Expression: 'et >= ${min_et}'
+      Parameters: {min_et: 0.5}
+  - Id: EnergyBars
+    Type: Extract
+    Inputs: [TowerCut]
+    Position: [1610, 2350]
+    Settings:
+      AllFields: true
+      Columns:
+        # 棒の長さは横エネルギーの平方根に比例。電磁成分の優勢なタワーを橙色、その他を水色で表示する。
+        - {Name: end_x, Expression: 'x + 0.15 * sqrt(et) * ux'}
+        - {Name: end_y, Expression: 'y + 0.15 * sqrt(et) * uy'}
+        - {Name: end_z, Expression: 'z + 0.15 * sqrt(et) * uz'}
+        - {Name: red, Expression: 'if_(em > had, 1.0, 0.15)'}
+        - {Name: green, Expression: 'if_(em > had, 0.56, 0.63)'}
+        - {Name: blue, Expression: 'if_(em > had, 0.11, 0.86)'}
+  - Id: Calorimeter
+    Type: Draw
+    Inputs: [EnergyBars]
+    Position: [2170, 2350]
+    Settings:
+      Version: 1
+      Shape: 6
+      Layer: 1
+      PageLayer: 0
+      EventField: event
+      Position: [x, y, z]
+      End: [end_x, end_y, end_z]
+      Radius: '0.018'
+      Color: [red, green, blue]
+      Properties: {NumberOfSides: 8, Lighting: false}
+      Description: 'Tower length scales with sqrt(ET). Orange = EM energy exceeds hadronic energy, cyan = otherwise. Only towers within |eta| < 2.5.'
+      Information: [et, em, had, eta, phi]
+      InformationFormat: |-
+        ET {0} GeV   eta {3}   phi {4}
+        EM {1} GeV   Hadronic {2} GeV
+  - Id: TrackerGuide
+    Type: Draw
+    Inputs: [CMS]
+    InputPorts: [3]
+    Position: [2170, 3020]
+    Settings:
+      Version: 1
+      Shape: 5
+      Layer: 0
+      Position: [x, y, z]
+      End: [end_x, end_y, end_z]
+      Color: ['0.21', '0.29', '0.4']
+      Properties: {LineWidth: 1.5, Pickable: false, Lighting: false, CellLocator: false}
+      Description: 'Approximate tracker extent only. Beam axis along z. Units in metres.'
+  - Id: Collision
+    Type: Scene
+    # 候補の存在する3事象を基準にする。背景のカットに該当する行がない事象も同じ順に送る。
+    Inputs: [TrackerGuide, InvariantMass, Tracker, Calorimeter, ParticleLabels, Leptons]
+    Position: [3870, 1420]
+    Settings: {}
